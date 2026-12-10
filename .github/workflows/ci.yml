@@ -16,19 +16,22 @@ concurrency:
 
 jobs:
   hygiene-and-secrets:
-    name: Brand Hygiene & Secret Scan
+    name: Brand Hygiene, Docs Freshness & Secret Scan
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Run brand and machine-path hygiene check
         run: |
-          chmod +x ./scripts/check_brand_hygiene.sh
+          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_docs_and_llms_freshness.py ./scripts/extract_release_notes.py
           ./scripts/check_brand_hygiene.sh
+
+      - name: Run docs, OpenAPI, Dockerfile & llms*.txt freshness check
+        run: python3 ./scripts/check_docs_and_llms_freshness.py
 
       - name: Secret hygiene scan (gitleaks CLI v8.30.1)
         run: |
@@ -49,10 +52,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go 1.26.x
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: "1.26.x"
           cache-dependency-path: go.sum
@@ -76,7 +79,7 @@ jobs:
 
       - name: Upload coverage artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: go-coverage
           path: coverage.out
@@ -88,10 +91,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go 1.26.x
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: "1.26.x"
           cache-dependency-path: go.sum
@@ -105,7 +108,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -149,7 +152,7 @@ jobs:
             fi
           }
 
-          check_job "Brand Hygiene & Secret Scan" "${{ needs.hygiene-and-secrets.result }}"
+          check_job "Brand Hygiene, Docs Freshness & Secret Scan" "${{ needs.hygiene-and-secrets.result }}"
           check_job "Go 1.26.x Format, Vet & Race Tests" "${{ needs.test-and-race.result }}"
           check_job "Static Binary Build (CGO_ENABLED=0)" "${{ needs.build-binary.result }}"
           check_job "Verify Distroless OCI Container Build" "${{ needs.docker-build.result }}"

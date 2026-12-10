@@ -272,7 +272,7 @@ func (m *Module) renderHome(req domain.ScreenRequest) snippets.PageResponse {
 				DurationToken: atoms.MotionDurationNormal,
 			},
 		}).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":     verticalID,
 			"page_id":      screenHome,
 			"filter":       filter,
@@ -399,7 +399,7 @@ func (m *Module) renderProductDetail(req domain.ScreenRequest) snippets.PageResp
 			SecondarySnippetIDs: []string{"mart_reviews_accordion"},
 		}).
 		AddSnippets(heroCard, buildPriceRatingHighlightBlock(prod), specsAcc.Build(), reviewsAcc.Build()).
-		WithTracking("product_detail_viewed", map[string]any{
+		WithTracking("product_detail_viewed", map[string]string{
 			"vertical": verticalID,
 			"sku":      prod.SKU,
 			"category": prod.Category,

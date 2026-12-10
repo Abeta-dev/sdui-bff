@@ -215,7 +215,7 @@ func buildPerksMarquee() snippets.SnippetEnvelope {
 			DurationToken: atoms.MotionDurationFast,
 			LoopEffect:    atoms.MotionLoopMarquee,
 		}).
-		WithTracking("pay_marquee_impression", map[string]any{
+		WithTracking("pay_marquee_impression", map[string]string{
 			"vertical": verticalID,
 			"strip_id": "pay_live_perks",
 		}).
@@ -294,7 +294,7 @@ func buildWalletStatsAndAlertBlock(snap walletSnapshot) snippets.SnippetEnvelope
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "wallet_stats_and_alert",
 		}).
@@ -345,7 +345,7 @@ func buildPayScanQrBlock(snap walletSnapshot) snippets.SnippetEnvelope {
 			Enter:         atoms.MotionTransitionFadeIn,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "pay_scan_qr_card",
 		}).
@@ -408,7 +408,7 @@ func buildSettlementOrderTracker(rec domain.TransferRecord, includeReceiptNav bo
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("pay_settlement_tracker_viewed", map[string]any{
+		WithTracking("pay_settlement_tracker_viewed", map[string]string{
 			"vertical":    verticalID,
 			"transfer_id": rec.TransferID,
 		}).
@@ -499,7 +499,7 @@ func buildTransferOptionsBlock(snap walletSnapshot, target payContact) snippets.
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "transfer_speed_funding_pin",
 		}).
@@ -583,7 +583,7 @@ func buildCardSecurityStatusBlock(snap walletSnapshot) snippets.SnippetEnvelope 
 			Enter:         atoms.MotionTransitionFadeIn,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "card_security_status",
 		}).
@@ -653,7 +653,7 @@ func buildReceiptBreakdownBlock(rec domain.TransferRecord) snippets.SnippetEnvel
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical":    verticalID,
 			"recipe":      "pay_itemized_receipt",
 			"transfer_id": rec.TransferID,

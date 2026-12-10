@@ -136,7 +136,7 @@ func buildBulkSavingsComposedBlock(suppliers []supplierProfile) snippets.Snippet
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical":    verticalID,
 			"recipe":      "moq_bulk_savings_card",
 			"supplier_id": featured.ID,
@@ -202,7 +202,7 @@ func buildLandedCostComposedBlock(s supplierProfile, deliveryCity string) snippe
 			Enter:         atoms.MotionTransitionFadeIn,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical":    verticalID,
 			"recipe":      "landed_cost_breakdown",
 			"supplier_id": s.ID,

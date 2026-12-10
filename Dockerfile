@@ -30,7 +30,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 FROM gcr.io/distroless/static-debian12:nonroot
 
 LABEL org.opencontainers.image.title="abeta-sdui-bff" \
-      org.opencontainers.image.description="Abeta Multi-Vertical SDUI Domain BFF powering 6 stateful vertical apps for Abeta-dev/kmp" \
+      org.opencontainers.image.description="Abeta Multi-Vertical SDUI Domain BFF powering 7 stateful vertical apps for Abeta-dev/kmp" \
       org.opencontainers.image.source="https://github.com/Abeta-dev/sdui-bff" \
       org.opencontainers.image.licenses="Apache-2.0" \
       dev.abeta.healthcheck.liveness="/healthz" \

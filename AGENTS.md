@@ -1,6 +1,6 @@
 # AGENTS.md — AI Coding Agent Guide for `abeta-dev/sdui-bff`
 
-This file provides routing, architectural invariants, and verification gates for autonomous coding agents working in **`github.com/abeta-dev/sdui-bff`** (Go `1.26.0` Clean Architecture Multi-Vertical SDUI Domain BFF).
+This file provides routing, architectural invariants, and verification gates for autonomous coding agents working in **`github.com/abeta-dev/sdui-bff`** (`v0.5.0`, Go `1.26.0` Clean Architecture Multi-Vertical SDUI Domain BFF).
 
 ---
 
@@ -34,11 +34,11 @@ All changes MUST satisfy these invariants:
 2. **Open/Closed (`OCP`) `VerticalModule` Pattern**:
    - Every vertical app (**Abeta Fresh**, **Abeta Bites**, **Abeta Pulse**, **Abeta Mart**, **Abeta Spark**, **Abeta Trade**, **Abeta Pay**) implements `domain.VerticalModule` (`Descriptor()`, `Screens()`, `CanHandleScreen(screenID)`, `RenderScreen(ctx, req)`) under `internal/verticals/<vertical>/`.
    - Never add monolithic `switch screenID` blocks inside `internal/usecase` or `internal/handler`. Adding a new vertical must require only implementing `domain.VerticalModule` and registering it in `cmd/sdui-bff`.
-3. **1:1 `abeta-dev/kmp` Wire Protocol Consumption (`v0.6.0`)**:
-   - Emit typed `v1` SDUI contracts directly from `github.com/abeta-dev/kmp/bff@v0.6.0` (`pkg/sdui/{actions,analytics,atoms,molecules,snippets,theming}` — **29 Wire Atoms** / **31 Compose UI Atoms** incl. `MediaPagerAtom` and the 12 extended production atoms `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip`, **21 canonical SnippetTypes** including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, and server-molded `composed_block` with **36 `ComposedNodeKind`s** plus Express Quick-Commerce molecules from `pkg/sdui/molecules`, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, and Free-Delivery threshold `FloatingCartSpec` docks).
+3. **1:1 `abeta-dev/kmp` Wire Protocol Consumption (`v0.11.1`)**:
+   - Emit typed `v1` SDUI contracts directly from `github.com/abeta-dev/kmp/bff@v0.11.1` (`pkg/sdui/{actions,analytics,atoms,molecules,snippets,theming}` — **29 Wire Atoms** / **31 Compose UI Atoms** incl. `MediaPagerAtom` and the 12 extended production atoms `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip`, **23 canonical SnippetTypes** including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, `composed_block`, `custom_slot`, and `graph_canvas` with **36 `ComposedNodeKind`s** plus Express Quick-Commerce molecules from `pkg/sdui/molecules`, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, and Free-Delivery threshold `FloatingCartSpec` docks).
    - Normalize every returned `PageResponse` in `internal/usecase/composer.go` via **`snippets.EnsureComponentIDs(&page)`** so 100% of screens carry deterministic, stable component IDs.
    - Ingest batched client analytics via `POST /api/v1/analytics/events` and expose live telemetry via `GET /api/v1/analytics/summary` backed by `internal/domain.AnalyticsStore`, `internal/usecase.AnalyticsService`, and thread-safe `internal/infra/analyticsstore.InMemoryStore` (100-event ring buffer).
-   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.4.0` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`).
+   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.7.1` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`).
    - Return structured `follow_up_actions` (`[]actions.ActionTrigger`) on mutation responses so the KMP `RemoteApiCallExecutor` triggers celebrations, toasts, and navigation seamlessly.
 4. **KMP String-Only Tracking Property Rule**:
    - In `abeta-dev/kmp`, `TrackingContract.properties` deserializes as `Map<String, String>` (`kotlinx.serialization`).

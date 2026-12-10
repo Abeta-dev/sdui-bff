@@ -48,7 +48,7 @@ func buildHeroMediaPagerSnippet(city string) snippets.SnippetEnvelope {
 	root := snippets.MediaPagerNode(pager).
 		WithNodeID("fresh_hero_pager_node").
 		WithLayout(sectionLayout()).
-		WithTracking("node_impression", map[string]any{
+		WithTracking("node_impression", map[string]string{
 			"component_id": "fresh_hero_pager_node",
 			"vertical":     verticalID,
 			"city":         city,
@@ -56,7 +56,7 @@ func buildHeroMediaPagerSnippet(city string) snippets.SnippetEnvelope {
 
 	return snippets.NewComposedBlockSnippet("fresh_hero_media_block", "fresh_hero_media", root).
 		WithRecipeName("express_hero_media_pager").
-		WithTracking("snippet_impression", map[string]any{
+		WithTracking("snippet_impression", map[string]string{
 			"snippet_id": "fresh_hero_media_block",
 			"vertical":   verticalID,
 			"city":       city,
@@ -243,7 +243,7 @@ func buildExpressBestsellersSnippet() snippets.SnippetEnvelope {
 
 	return snippets.NewComposedBlockSnippet("fresh_bestsellers_block", "fresh_bestsellers", root).
 		WithRecipeName("express_product_grid").
-		WithTracking("snippet_impression", map[string]any{
+		WithTracking("snippet_impression", map[string]string{
 			"snippet_id": "fresh_bestsellers_block",
 			"vertical":   verticalID,
 		}).

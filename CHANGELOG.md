@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to **`abeta-dev/sdui-bff`** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [0.5.0] - 2026-12-10
+
+### Changed
+- **Wire Protocol & Dependency Upgrade (`github.com/abeta-dev/kmp/bff@v0.11.1`, `github.com/abeta-dev/go-libs@v0.7.1`)**:
+  - Upgraded core dependencies from `kmp/bff@v0.6.0` → **`kmp/bff@v0.11.1`** (aligned with `Abeta-dev/kmp` `v0.10.1`) and `go-libs@v0.4.0` → **`go-libs@v0.7.1`**.
+  - Migrated all vertical and test `WithTracking` calls across all 7 verticals to compile-time `map[string]string` matching `kmp/bff@v0.11.1` and Kotlin `Map<String, String>` 1:1.
+  - Delegated `CompressionMiddleware()` and `ETagMiddleware()` (`internal/handler/middleware.go`) to **`github.com/abeta-dev/kmp/bff/pkg/sdui/server`**, replacing per-request unpooled Brotli allocations with pooled `LGWin=18` quality-4 writers, an 8 MiB buffer cap, SSE passthrough, auth-safe `Cache-Control` downgrade, and `X-Client-App-Version` mismatch bypass.
+  - Updated OpenAPI 3.1 contract (`/openapi.json`, schema version `1.4.0`) to cover all **23 canonical KMP `v1` `SnippetTypes`** (adding `custom_slot` and `graph_canvas`) and `kmp/bff@v0.11.1`.
+  - Fixed `Dockerfile` OCI description label (`6 stateful vertical apps` → `7 stateful vertical apps`) and upgraded GitHub Actions workflows (`.github/workflows/{ci,release}.yml`) to `actions/checkout@v7`, `actions/setup-go@v7`, and `actions/upload-artifact@v7` with automated `CHANGELOG.md` release notes extraction and `proxy.golang.org` warming.
+
+### Added
+- **7-Vertical Showcase Gallery & Permanent PR Guardrails**:
+  - Added missing 7th vertical screenshot (`docs/assets/screenshots/vertical-pay-phone.png`) and updated the `README.md` live gallery to showcase all **7 stateful verticals** (including Abeta Pay).
+  - Added `CHANGELOG.md`, `scripts/check_docs_and_llms_freshness.py` (enforced in `scripts/verify_all.sh` and `.github/workflows/ci.yml`), `scripts/extract_release_notes.py`, `.github/PULL_REQUEST_TEMPLATE.md`, and extended `scripts/check_brand_hygiene.sh` to guard against user-local Documents/Downloads paths.
+  - Synchronized `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/verticals-guide.md`, `skills/abeta-sdui-bff/SKILL.md`, and `agents/bff-engineer.md` to `v0.5.0` / `kmp/bff@v0.11.1` / `go-libs@v0.7.1`.
+
+## [0.4.0] - 2026-11-24
+
+### Added
+- Upgraded to `github.com/abeta-dev/kmp/bff@v0.6.0` (**29 Wire Atoms / 31 Compose UI Atoms / 36 `ComposedNodeKind`s**, Express Quick-Commerce molecules, `SnippetEnvelope.Sticky`, deterministic `snippets.EnsureComponentIDs`).
+- Added batched SDUI client analytics endpoints (`POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary`) backed by thread-safe `InMemoryStore` with a 100-event ring buffer.
+- Added unified `CI Quality Gate` (`ci-quality-gate`) aggregator job in `.github/workflows/ci.yml`.
+
+## [0.3.0] - 2026-11-23
+
+### Added
+- Upgraded to `github.com/abeta-dev/kmp/bff@v0.5.0` (**28 Wire Atoms / 30 UI Atoms**, 12 extended production atoms).
+- Added 7th stateful Super-App vertical **Abeta Pay** (`pay-home`, `pay-transfer`, `pay-cards`, `pay-receipt`, `POST /api/v1/pay/transfers`, `POST /api/v1/pay/cards/controls`).
+
+## [0.2.0] - 2026-11-22
+
+### Added
+- Upgraded to `github.com/abeta-dev/kmp/bff@v0.3.0` (21 canonical `SnippetTypes`, `nudge_bar`, `marquee_strip`, `order_tracker`, server-molded `composed_block` recipes, and `FloatingCartSpec` free-delivery threshold nudges).
+
+## [0.1.1] - 2026-11-21
+
+### Fixed
+- Fixed Windows release archive packaging in `.github/workflows/release.yml` using `zip -qr`.
+
+## [0.1.0] - 2026-11-21
+
+### Added
+- Initial Go 1.26.0 Clean Architecture Multi-Vertical SDUI Domain BFF (`Abeta Fresh`, `Abeta Bites`, `Abeta Pulse`, `Abeta Mart`, `Abeta Spark`, `Abeta Trade`), optional `Abeta-dev/layout-engine` integration with automatic standalone fallback, OpenAPI 3.1 + Scalar docs, `/llms.txt` & `/llms-full.txt`, Render blueprint, and distroless multi-arch OCI container publishing.

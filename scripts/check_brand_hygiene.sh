@@ -18,10 +18,14 @@ FORBIDDEN_BRAND_REGEX="$(printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s' \
   'tin''der' \
   'india''mart')"
 
-FORBIDDEN_PATH_REGEX="$(printf '%s|%s|%s' \
+FORBIDDEN_PATH_REGEX="$(printf '%s|%s|%s|%s|%s|%s|%s' \
   '/User''s/' \
   '/hom''e/[A-Za-z0-9._-]+/' \
-  'C:\\\\User''s\\\\')"
+  'C:\\\\User''s\\\\' \
+  '~/Docu''ments/' \
+  '~/Down''loads/' \
+  '\$HOME/Docu''ments/' \
+  '\$HOME/Down''loads/')"
 
 echo "==> Checking brand & machine-path hygiene across abeta-dev/sdui-bff..."
 

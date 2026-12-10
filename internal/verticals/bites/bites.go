@@ -280,7 +280,7 @@ func (m *Module) renderHomeScreen(req domain.ScreenRequest) snippets.PageRespons
 			ShowLoader: true,
 		})).
 		AddSnippets(listSnippets...).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":     verticalID,
 			"page_id":      screenHome,
 			"city":         city,
@@ -399,7 +399,7 @@ func (m *Module) renderRestaurantScreen(req domain.ScreenRequest) snippets.PageR
 				DurationToken: atoms.MotionDurationNormal,
 			},
 		}).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":      verticalID,
 			"page_id":       screenRestaurant,
 			"restaurant_id": rest.ID,
@@ -470,7 +470,7 @@ func (m *Module) renderOrderTrackScreen(req domain.ScreenRequest) snippets.PageR
 		}).
 		WithPullToRefresh(refreshTrack).
 		AddSnippets(header, orderTracker, prepMetric).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical": verticalID,
 			"page_id":  screenOrderTrack,
 			"order_id": order.OrderID,

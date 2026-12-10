@@ -61,7 +61,7 @@ func TestClientFetchScreenHappyPathAndHeaders(t *testing.T) {
 				atoms.NewText("CMS Managed Fresh", theming.TypographyTitleLarge, theming.ColorTextPrimary),
 			).Build(),
 		).
-		WithTracking("cms_screen_loaded", map[string]any{"source": "layout-engine"}).
+		WithTracking("cms_screen_loaded", map[string]string{"source": "layout-engine"}).
 		Build()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

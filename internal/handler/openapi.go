@@ -34,6 +34,8 @@ var canonicalSnippetTypes = []string{
 	snippets.SnippetTypeMarqueeStrip,
 	snippets.SnippetTypeOrderTracker,
 	snippets.SnippetTypeComposedBlock,
+	snippets.SnippetTypeCustomSlot,
+	snippets.SnippetTypeGraphCanvas,
 }
 
 var verticalScreenIDs = []string{
@@ -185,8 +187,8 @@ func mustBuildOpenAPISpec(name string, requireAuth bool) []byte {
 		"openapi": openAPIVersion,
 		"info": map[string]any{
 			"title":       name,
-			"version":     "1.3.0",
-			"description": "Abeta Multi-Vertical SDUI Domain BFF (v0.4.0) powered by github.com/abeta-dev/kmp/bff@v0.6.0 (29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds incl. MediaPagerAtom & BoxNode corner alignment, reusable Express Quick-Commerce molecules, deterministic EnsureComponentIDs, batched SDUI Analytics ingestion & live telemetry summary, 21 canonical SDUI snippet types including sticky search_bar, nudge_bar, marquee_strip, order_tracker, and server-molded composed_block recipes, 18 ActionTypes, 7 ambient MotionLoopEffects, and Free-Delivery threshold FloatingCartSpec docks) across 7 stateful Super-App verticals: Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, and Abeta Pay with optional Layout Engine hydration.",
+			"version":     "1.4.0",
+			"description": "Abeta Multi-Vertical SDUI Domain BFF (v0.5.0) powered by github.com/abeta-dev/kmp/bff@v0.11.1 (kmp v0.10.1, go-libs@v0.7.1, 29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds incl. MediaPagerAtom & BoxNode corner alignment, reusable Express Quick-Commerce molecules, deterministic EnsureComponentIDs, batched SDUI Analytics ingestion & live telemetry summary, pooled LGWin=18 Brotli/gzip compression, 23 canonical SDUI snippet types including sticky search_bar, nudge_bar, marquee_strip, order_tracker, server-molded composed_block recipes, custom_slot, and graph_canvas, 18 ActionTypes, 7 ambient MotionLoopEffects, and Free-Delivery threshold FloatingCartSpec docks) across 7 stateful Super-App verticals: Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, and Abeta Pay with optional Layout Engine hydration.",
 		},
 		"servers": []map[string]any{
 			{"url": "/", "description": "Current SDUI BFF origin"},
@@ -449,7 +451,7 @@ func openAPISchemas() map[string]any {
 		},
 		"PageResponse": map[string]any{
 			"type":        "object",
-			"description": "Typed v1 SDUI PageResponse from github.com/abeta-dev/kmp/bff@v0.6.0 (29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds, 21 canonical snippet types with sticky support, deterministic EnsureComponentIDs, adaptive_layout, floating_cart with free-delivery threshold nudges, and string-only tracking)",
+			"description": "Typed v1 SDUI PageResponse from github.com/abeta-dev/kmp/bff@v0.11.1 (29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds, 23 canonical snippet types incl. custom_slot & graph_canvas with sticky support, deterministic EnsureComponentIDs, adaptive_layout, floating_cart with free-delivery threshold nudges, and string-only tracking)",
 			"properties": map[string]any{
 				"page_id": map[string]any{"type": "string"},
 				"title":   map[string]any{"type": "string"},
@@ -585,7 +587,7 @@ func openAPISchemas() map[string]any {
 				"session_id":  map[string]any{"type": "string"},
 				"user_id":     map[string]any{"type": "string"},
 				"platform":    map[string]any{"type": "string", "example": "ios"},
-				"app_version": map[string]any{"type": "string", "example": "0.6.0"},
+				"app_version": map[string]any{"type": "string", "example": "0.10.1"},
 				"events":      map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AnalyticsEvent"}},
 			},
 			"required": []string{"events"},
