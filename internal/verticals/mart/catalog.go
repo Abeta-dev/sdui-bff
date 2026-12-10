@@ -84,7 +84,7 @@ func buildMarqueeStrip() snippets.SnippetEnvelope {
 			DurationToken: atoms.MotionDurationFast,
 			LoopEffect:    atoms.MotionLoopMarquee,
 		}).
-		WithTracking("mart_marquee_impression", map[string]any{
+		WithTracking("mart_marquee_impression", map[string]string{
 			"vertical": verticalID,
 			"strip_id": "mart_live_deals_ticker",
 		}).
@@ -157,7 +157,7 @@ func buildPriceRatingHighlightBlock(prod catalogProduct) snippets.SnippetEnvelop
 			Enter:         atoms.MotionTransitionFadeIn,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "price_rating_highlight",
 			"sku":      prod.SKU,
@@ -262,7 +262,7 @@ func buildCatalogSection(products []catalogProduct, filter, query string) snippe
 		}).
 		WithSpacingDp(12).
 		WithLayout(sectionPadding()).
-		WithTracking("catalog_grid_viewed", map[string]any{
+		WithTracking("catalog_grid_viewed", map[string]string{
 			"vertical":     verticalID,
 			"filter":       filter,
 			"query":        query,

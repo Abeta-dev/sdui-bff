@@ -7,9 +7,9 @@
 [![Deploy to Render](https://img.shields.io/badge/Deploy_Free-Render-46E3B7.svg?logo=render&logoColor=black)](https://render.com/deploy?repo=https://github.com/Abeta-dev/sdui-bff)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.4.0`) is a standalone **Go 1.26.0** Clean Architecture **Backend-for-Frontend (BFF)** powering **7 stateful Super-App vertical experiences** (**Abeta Fresh**, **Abeta Bites**, **Abeta Pulse**, **Abeta Mart**, **Abeta Spark**, **Abeta Trade**, and **Abeta Pay**) over Server-Driven UI (SDUI) wire contracts.
+**Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.5.0`) is a standalone **Go 1.26.0** Clean Architecture **Backend-for-Frontend (BFF)** powering **7 stateful Super-App vertical experiences** (**Abeta Fresh**, **Abeta Bites**, **Abeta Pulse**, **Abeta Mart**, **Abeta Spark**, **Abeta Trade**, and **Abeta Pay**) over Server-Driven UI (SDUI) wire contracts.
 
-It consumes typed `v1` SDUI contracts directly from [`github.com/abeta-dev/kmp/bff@v0.6.0`](https://github.com/Abeta-dev/kmp) (**29 Wire Atoms** / **31 Compose UI Atoms** incl. `CountdownAtom`, `MediaPagerAtom`, and the 12 extended production atoms `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip`, **21 canonical SnippetTypes** including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, and server-molded `composed_block` recipes with **36 `ComposedNodeKind`s** plus reusable `pkg/sdui/molecules` Express Quick-Commerce molecules, deterministic `snippets.EnsureComponentIDs` across every screen, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, **Free-Delivery threshold `FloatingCartSpec` docks**, and end-to-end batched analytics ingestion via `POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary`) wrapped in [`github.com/abeta-dev/go-libs@v0.4.0`](https://github.com/Abeta-dev/go-libs) `ginmw.Envelope` responses, and optionally integrates with [`Abeta-dev/layout-engine`](https://github.com/Abeta-dev/layout-engine) for dynamic CMS-managed layout hydration with automatic standalone fallback.
+It consumes typed `v1` SDUI contracts directly from [`github.com/abeta-dev/kmp/bff@v0.11.1`](https://github.com/Abeta-dev/kmp) (**29 Wire Atoms** / **31 Compose UI Atoms** incl. `CountdownAtom`, `MediaPagerAtom`, and the 12 extended production atoms `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip`, **23 canonical SnippetTypes** including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, server-molded `composed_block` recipes, `custom_slot`, and `graph_canvas` with **36 `ComposedNodeKind`s** plus reusable `pkg/sdui/molecules` Express Quick-Commerce molecules, deterministic `snippets.EnsureComponentIDs` across every screen, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, **Free-Delivery threshold `FloatingCartSpec` docks**, and end-to-end batched analytics ingestion via `POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary`) wrapped in [`github.com/abeta-dev/go-libs@v0.7.1`](https://github.com/Abeta-dev/go-libs) `ginmw.Envelope` responses, and optionally integrates with [`Abeta-dev/layout-engine`](https://github.com/Abeta-dev/layout-engine) for dynamic CMS-managed layout hydration with automatic standalone fallback.
 
 > **LLM & AI-Agent Ready**: Read the concise [`llmstxt.org`](https://llmstxt.org/) index in **[`llms.txt`](llms.txt)**, the full single-file reference in **[`llms-full.txt`](llms-full.txt)**, or fetch live **`GET /llms.txt`** and **`GET /llms-full.txt`** directly from any running instance (`http://localhost:8085/llms.txt`).
 
@@ -19,9 +19,9 @@ It consumes typed `v1` SDUI contracts directly from [`github.com/abeta-dev/kmp/b
 
 | Repository | Role | Default Port / Runtime |
 | :--- | :--- | :--- |
-| **[`Abeta-dev/kmp`](https://github.com/Abeta-dev/kmp)** | Kotlin Multiplatform + Compose Multiplatform SDUI Client Kit (`v0.6.0` contracts, 29 Wire Atoms / 31 Compose UI Atoms, 21 snippet renderers incl. Atomic Snippet Molding `composed_block` with 36 `ComposedNodeKind`s, Express Quick-Commerce molecules, `EnsureComponentIDs`, batched analytics DTOs, 18 OCP actions, 7 ambient `MotionLoopEffect`s, `:sample-app` 7-in-1 Super-App Showcase, `:storybook` 20 stories, `:watch-companion`) | Android · iOS · macOS · Desktop JVM · WasmJS · watchOS · Wear OS |
+| **[`Abeta-dev/kmp`](https://github.com/Abeta-dev/kmp)** | Kotlin Multiplatform + Compose Multiplatform SDUI Client Kit (`v0.10.1` / `bff@v0.11.1` contracts, 29 Wire Atoms / 31 Compose UI Atoms, 23 snippet renderers incl. Atomic Snippet Molding `composed_block` with 36 `ComposedNodeKind`s, Express Quick-Commerce molecules, `EnsureComponentIDs`, batched analytics DTOs, 18 OCP actions, 7 ambient `MotionLoopEffect`s, `:sample-app` 7-in-1 Super-App Showcase, `:storybook` 20 stories, `:watch-companion`) | Android · iOS · macOS · Desktop JVM · WasmJS · watchOS · Wear OS |
 | **[`Abeta-dev/layout-engine`](https://github.com/Abeta-dev/layout-engine)** | Multi-tenant Dynamic SDUI Layout Engine & Visual Layout Studio (rule targeting, UTC scheduling, dynamic slotting, immutable snapshots, rollback, fallback) | `:8090` (SQLite WAL or PostgreSQL 17) |
-| **[`Abeta-dev/sdui-bff`](https://github.com/Abeta-dev/sdui-bff)** *(this repo)* | Stateful Multi-Vertical Domain BFF (`v0.4.0`) orchestrating domain state, search/filtering, interactive mutations (`follow_up_actions`), batched analytics telemetry, deterministic `EnsureComponentIDs`, and optional Layout Engine screen composition | `:8085` (zero-dependency standalone or integrated via `LAYOUT_ENGINE_URL`) |
+| **[`Abeta-dev/sdui-bff`](https://github.com/Abeta-dev/sdui-bff)** *(this repo)* | Stateful Multi-Vertical Domain BFF (`v0.5.0`) orchestrating domain state, search/filtering, interactive mutations (`follow_up_actions`), batched analytics telemetry, deterministic `EnsureComponentIDs`, and optional Layout Engine screen composition | `:8085` (zero-dependency standalone or integrated via `LAYOUT_ENGINE_URL`) |
 
 ---
 
@@ -59,7 +59,7 @@ flowchart TB
         LE --> PG
     end
 
-    KMP <-- "ginmw.Envelope + v1 PageResponse + Analytics\n(29 Wire Atoms · 36 ComposedNodeKinds · 21 Snippets · 18 Actions)" --> HANDLER
+    KMP <-- "ginmw.Envelope + v1 PageResponse + Analytics\n(29 Wire Atoms · 36 ComposedNodeKinds · 23 Snippets · 18 Actions)" --> HANDLER
     INFRA -. "GET /api/v1/screens/:slug\n(when LAYOUT_ENGINE_URL is set)" .-> LE
 ```
 
@@ -67,9 +67,9 @@ flowchart TB
 
 ## 7 Stateful Super-App Verticals
 
-Each vertical is registered as an Open/Closed (`OCP`) `domain.VerticalModule` with live filtering, search, state transitions, deterministic `snippets.EnsureComponentIDs` normalization, **v0.6.0 extended production UI atoms** (`MediaPager`, `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip` molded via `composed_block` across **36 `ComposedNodeKind`s**), reusable `pkg/sdui/molecules` Express Quick-Commerce molecules (`ExpressProductTile`, `VariantPickerSheetAction`, `CategoryGridSection`, `ImpulseUpsellRail`, `DeliveryInstructionsCard`), quick-commerce animations & nudges (`marquee_strip` tickers, urgency `nudge_bar` with `CountdownAtom` & ambient loops, Free-Delivery threshold `FloatingCartSpec` docks, animated 4-step `order_tracker`), and rich `follow_up_actions` (`trigger_feedback` celebrations, toasts, and navigation).
+Each vertical is registered as an Open/Closed (`OCP`) `domain.VerticalModule` with live filtering, search, state transitions, deterministic `snippets.EnsureComponentIDs` normalization, **v0.11.1 extended production UI atoms** (`MediaPager`, `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip` molded via `composed_block` across **36 `ComposedNodeKind`s**), reusable `pkg/sdui/molecules` Express Quick-Commerce molecules (`ExpressProductTile`, `VariantPickerSheetAction`, `CategoryGridSection`, `ImpulseUpsellRail`, `DeliveryInstructionsCard`), quick-commerce animations & nudges (`marquee_strip` tickers, urgency `nudge_bar` with `CountdownAtom` & ambient loops, Free-Delivery threshold `FloatingCartSpec` docks, animated 4-step `order_tracker`), and rich `follow_up_actions` (`trigger_feedback` celebrations, toasts, and navigation).
 
-| Vertical App | Category | Tenant ID | Theme Preset | Screen Routes (`GET /api/v1/screens/:id`) | v0.6.0 Molded Atoms, Molecules & Highlights | Domain Mutation Endpoints |
+| Vertical App | Category | Tenant ID | Theme Preset | Screen Routes (`GET /api/v1/screens/:id`) | v0.11.1 Molded Atoms, Molecules & Highlights | Domain Mutation Endpoints |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Abeta Fresh** | Quick-Commerce (8-Min Grocery) | `abeta-fresh` | `EMERALD` | `fresh-home`, `store-home` | Sticky `search_bar`, hero `MediaPagerAtom`, `CategoryGridSection` (3/4/6 cols), `ExpressProductTile` w/ `box_alignment` ribbons + `VariantPickerSheetAction` bottom sheet, `ImpulseUpsellRail`, `DeliveryInstructionsCard`, `marquee_strip`, `fresh_flash_nudge` (`420s` countdown + `wiggle`), `MoldLoyaltyStampRecipe`, molded `Select` delivery slot + `KeyValueRow` savings + `Badge`, `$15` Free-Delivery cart dock | `POST /api/v1/fresh/orders/express`, `POST /api/v1/orders/express` |
 | **Abeta Bites** | Food Delivery & Dining | `abeta-bites` | `AMBER` | `bites-home`, `bites-restaurant`, `bites-order-track` | `marquee_strip`, molded `Rating` + `Price` + `RadioGroup` speed + `KeyValueRow` highlights, `$18` Free Priority Delivery dock, animated 4-step `order_tracker` (`#BTS-xxxx`) | `POST /api/v1/bites/orders` |
@@ -92,15 +92,15 @@ Each vertical is registered as an Open/Closed (`OCP`) `domain.VerticalModule` wi
 
 ---
 
-## Visual 6-App Live Showcase
+## Visual 7-App Live Showcase
 
-Every screenshot below was rendered live by `Abeta-dev/kmp` (`:sample-app`) consuming `v1` SDUI payloads directly from `Abeta-dev/sdui-bff` (`:8085`) across adaptive Desktop (`Expanded`) and Phone (`Compact`) viewports.
+Every screenshot below was rendered live by `Abeta-dev/kmp` (`:sample-app`, `v0.10.1`) consuming `v1` SDUI payloads directly from `Abeta-dev/sdui-bff` (`:8085`) across adaptive Desktop (`Expanded`) and Phone (`Compact`) viewports.
 
 ### Adaptive Desktop Layout (`Expanded` — Abeta Fresh)
 
 ![Abeta Fresh — Adaptive Desktop Live Showcase](docs/assets/screenshots/vertical-fresh-desktop.png)
 
-### All 6 Stateful Verticals (`Compact` Phone Layouts)
+### All 7 Stateful Verticals (`Compact` Phone Layouts)
 
 <table>
   <tr>
@@ -135,6 +135,13 @@ Every screenshot below was rendered live by `Abeta-dev/kmp` (`:sample-app`) cons
       <img src="docs/assets/screenshots/vertical-trade-phone.png" alt="Abeta Trade — B2B Wholesale & RFQ" width="240" /><br />
       <strong>Abeta Trade</strong><br />
       <sub>B2B Wholesale &amp; RFQ (<code>trade-home</code>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3">
+      <img src="docs/assets/screenshots/vertical-pay-phone.png" alt="Abeta Pay — Instant Payments & Smart Cards" width="240" /><br />
+      <strong>Abeta Pay</strong><br />
+      <sub>Fintech Wallet, P2P &amp; Smart Cards (<code>pay-home</code>)</sub>
     </td>
   </tr>
 </table>
@@ -237,7 +244,7 @@ make docker-up               # Start full 3-service Compose stack
 
 - [llms.txt](llms.txt) · [llms-full.txt](llms-full.txt) — `llmstxt.org` AI-agent index and complete single-file technical reference (also served live at `GET /llms.txt` and `GET /llms-full.txt`)
 - [docs/architecture.md](docs/architecture.md) — Clean Architecture layers, `VerticalModule` OCP design, Layout Engine hydration, and KMP wire invariants
-- [docs/verticals-guide.md](docs/verticals-guide.md) — Deep guide to all 7 stateful vertical apps, endpoints, interactive snippets, molded v0.6.0 atoms & Express molecules, and adding new verticals
+- [docs/verticals-guide.md](docs/verticals-guide.md) — Deep guide to all 7 stateful vertical apps, endpoints, interactive snippets, molded v0.11.1 atoms & Express molecules, and adding new verticals
 - [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) · [GEMINI.md](GEMINI.md) — Multi-IDE AI coding agent contracts and verification gates
 - [skills/abeta-sdui-bff/SKILL.md](skills/abeta-sdui-bff/SKILL.md) · [agents/bff-engineer.md](agents/bff-engineer.md) — Domain engineering skill and Code Owner persona
-- [LICENSE](LICENSE) — Apache License 2.0
+- [CHANGELOG.md](CHANGELOG.md) · [LICENSE](LICENSE) — Release history and Apache License 2.0

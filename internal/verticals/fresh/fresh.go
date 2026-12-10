@@ -206,7 +206,7 @@ func (m *Module) RenderScreen(ctx context.Context, req domain.ScreenRequest) (sn
 				DurationToken: atoms.MotionDurationNormal,
 			},
 		}).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":     verticalID,
 			"page_id":      pageID,
 			"city":         city,

@@ -295,7 +295,7 @@ func (m *Module) renderHome(req domain.ScreenRequest) snippets.PageResponse {
 			},
 		})).
 		AddSnippets(pageSnippets...).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":     verticalID,
 			"page_id":      screenHome,
 			"filter":       filter,
@@ -410,7 +410,7 @@ func (m *Module) renderSupplier(req domain.ScreenRequest) snippets.PageResponse 
 			SecondarySnippetIDs: []string{"trade_rfq_form_snippet"},
 		}).
 		AddSnippets(pageSnippets...).
-		WithTracking("supplier_viewed", map[string]any{
+		WithTracking("supplier_viewed", map[string]string{
 			"vertical":     verticalID,
 			"supplier_id":  supplier.ID,
 			"category":     supplier.Category,

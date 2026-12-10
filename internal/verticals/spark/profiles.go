@@ -67,7 +67,7 @@ func buildPrimeBoostNudge(visibleCount, matchCount int) snippets.SnippetEnvelope
 			Enter:         atoms.MotionTransitionSlideDown,
 			DurationToken: atoms.MotionDurationFast,
 		}).
-		WithTracking("spark_nudge_impression", map[string]any{
+		WithTracking("spark_nudge_impression", map[string]string{
 			"vertical": verticalID,
 			"nudge_id": "spark_prime_boost",
 		}).

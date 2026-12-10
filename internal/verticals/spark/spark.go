@@ -427,7 +427,7 @@ func (m *Module) renderDeck(req domain.ScreenRequest) snippets.PageResponse {
 			},
 		})).
 		AddSnippets(header, primeBoostNudge, chips, deck).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":      verticalID,
 			"page_id":       screenDeck,
 			"filter":        filter,
@@ -522,7 +522,7 @@ func (m *Module) renderMatches() snippets.PageResponse {
 			MaxWidthDp: atoms.IntPtr(720),
 		}).
 		AddSnippets(pageSnippets...).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":    verticalID,
 			"page_id":     screenMatches,
 			"match_count": strconv.Itoa(len(matches)),

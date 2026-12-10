@@ -77,7 +77,7 @@ func buildMarqueeStrip() snippets.SnippetEnvelope {
 			DurationToken: atoms.MotionDurationFast,
 			LoopEffect:    atoms.MotionLoopMarquee,
 		}).
-		WithTracking("bites_marquee_impression", map[string]any{
+		WithTracking("bites_marquee_impression", map[string]string{
 			"vertical": verticalID,
 			"strip_id": "bites_hot_offers_ticker",
 		}).
@@ -158,7 +158,7 @@ func buildOrderTrackerSnippet(order foodOrder) snippets.SnippetEnvelope {
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("bites_order_tracker_viewed", map[string]any{
+		WithTracking("bites_order_tracker_viewed", map[string]string{
 			"vertical": verticalID,
 			"order_id": order.OrderID,
 		}).
@@ -221,7 +221,7 @@ func buildRestaurantHighlightsBlock(rest restaurantSpec) snippets.SnippetEnvelop
 			Enter:         atoms.MotionTransitionFadeIn,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical":      verticalID,
 			"recipe":        "restaurant_highlights_card",
 			"restaurant_id": rest.ID,
@@ -329,7 +329,7 @@ func buildRestaurantCard(index int, r restaurantSpec) snippets.SnippetEnvelope {
 			StaggerMs:     50,
 			DelayMs:       index * 40,
 		}).
-		WithTracking("bites_restaurant_impression", map[string]any{
+		WithTracking("bites_restaurant_impression", map[string]string{
 			"restaurant_id": r.ID,
 			"pure_veg":      strconv.FormatBool(r.PureVeg),
 		}).

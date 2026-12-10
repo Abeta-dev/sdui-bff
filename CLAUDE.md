@@ -1,6 +1,6 @@
 # CLAUDE.md — Claude Code Instructions for `abeta-dev/sdui-bff`
 
-This repository is **Abeta SDUI Domain BFF (`github.com/abeta-dev/sdui-bff`, `v0.4.0`)**, a standalone Go `1.26.0` Clean Architecture multi-vertical Server-Driven UI (SDUI) Backend-for-Frontend consuming `github.com/abeta-dev/kmp/bff@v0.6.0` (**29 Wire Atoms** / **31 Compose UI Atoms** / **36 `ComposedNodeKind`s**, Express Quick-Commerce `molecules`, `EnsureComponentIDs`, and shared `analytics` DTOs) and `github.com/abeta-dev/go-libs@v0.4.0`.
+This repository is **Abeta SDUI Domain BFF (`github.com/abeta-dev/sdui-bff`, `v0.5.0`)**, a standalone Go `1.26.0` Clean Architecture multi-vertical Server-Driven UI (SDUI) Backend-for-Frontend consuming `github.com/abeta-dev/kmp/bff@v0.11.1` (**29 Wire Atoms** / **31 Compose UI Atoms** / **36 `ComposedNodeKind`s**, **23 canonical SnippetTypes** incl. `custom_slot` & `graph_canvas`, Express Quick-Commerce `molecules`, `EnsureComponentIDs`, pooled `LGWin=18` server middlewares, and shared `analytics` DTOs) and `github.com/abeta-dev/go-libs@v0.7.1`.
 
 Read [AGENTS.md](AGENTS.md) for the complete architectural contract. Below is the operational quick reference for every session.
 

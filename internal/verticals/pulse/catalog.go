@@ -88,7 +88,7 @@ func buildEarlyBirdNudge(city string, spotlight eventSpec) snippets.SnippetEnvel
 			Enter:         atoms.MotionTransitionSlideDown,
 			DurationToken: atoms.MotionDurationFast,
 		}).
-		WithTracking("pulse_nudge_impression", map[string]any{
+		WithTracking("pulse_nudge_impression", map[string]string{
 			"vertical": verticalID,
 			"nudge_id": "pulse_early_bird_nudge",
 			"city":     city,
@@ -139,7 +139,7 @@ func buildEventEPassPreviewBlock(evt eventSpec, city string) snippets.SnippetEnv
 			Enter:         atoms.MotionTransitionSlideUp,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "event_epass_preview",
 			"event_id": evt.ID,
@@ -195,7 +195,7 @@ func buildEventCard(index int, evt eventSpec) snippets.SnippetEnvelope {
 			DurationToken: atoms.MotionDurationFast,
 			DelayMs:       index * 45,
 		}).
-		WithTracking("pulse_event_impression", map[string]any{
+		WithTracking("pulse_event_impression", map[string]string{
 			"event_id": evt.ID,
 			"category": evt.Category,
 		}).

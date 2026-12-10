@@ -132,7 +132,7 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 		}
 		rawSpec := wSpec.Body.String()
 		for _, token := range []string{
-			"github.com/abeta-dev/kmp/bff@v0.6.0",
+			"github.com/abeta-dev/kmp/bff@v0.11.1",
 			"29 Wire Atoms",
 			"31 Compose UI Atoms",
 			"36 ComposedNodeKinds",
@@ -141,6 +141,8 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 			"marquee_strip",
 			"order_tracker",
 			"composed_block",
+			"custom_slot",
+			"graph_canvas",
 			"free_delivery_threshold_cents",
 			"TransferRequest",
 			"CardControlRequest",
@@ -149,7 +151,7 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 			"AnalyticsSummary",
 		} {
 			if !strings.Contains(rawSpec, token) {
-				t.Errorf("OpenAPI spec missing v0.6.0 contract token %q", token)
+				t.Errorf("OpenAPI spec missing v0.11.1 contract token %q", token)
 			}
 		}
 		paths, _ := spec["paths"].(map[string]any)
@@ -600,7 +602,7 @@ func TestAnalyticsIngestionAndSummaryEndpoints(t *testing.T) {
 		"session_id": "sess_e2e_1",
 		"user_id": "usr_fresh_1",
 		"platform": "ios",
-		"app_version": "0.6.0",
+		"app_version": "0.10.1",
 		"events": [
 			{
 				"event_name": "page_open",

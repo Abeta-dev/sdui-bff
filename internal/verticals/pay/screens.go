@@ -111,7 +111,7 @@ func (m *Module) renderHome(req domain.ScreenRequest) snippets.PageResponse {
 			ShowLoader: true,
 		})).
 		AddSnippets(pageSnippets...).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":       verticalID,
 			"page_id":        screenHome,
 			"transfer_count": strconv.Itoa(snap.TransferCount),
@@ -230,7 +230,7 @@ func (m *Module) renderTransfer(req domain.ScreenRequest) snippets.PageResponse 
 		}).
 		WithAdaptiveLayout(payCenteredAdaptive()).
 		AddSnippets(header, contactChips, optionsBlock, transferForm, bioRow).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical": verticalID,
 			"page_id":  screenTransfer,
 			"contact":  selectedContact.ID,
@@ -333,7 +333,7 @@ func (m *Module) renderCards(_ domain.ScreenRequest) snippets.PageResponse {
 		}).
 		WithAdaptiveLayout(payCenteredAdaptive()).
 		AddSnippets(header, buildCardSecurityStatusBlock(snap), spendMetric, controlsForm).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":    verticalID,
 			"page_id":     screenCards,
 			"card_frozen": strconv.FormatBool(snap.CardFrozen),
@@ -378,7 +378,7 @@ func (m *Module) renderReceipt(req domain.ScreenRequest) snippets.PageResponse {
 			buildReceiptBreakdownBlock(rec),
 			shareRow,
 		).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":    verticalID,
 			"page_id":     screenReceipt,
 			"transfer_id": rec.TransferID,

@@ -319,7 +319,7 @@ func (m *Module) renderHomeScreen(req domain.ScreenRequest) snippets.PageRespons
 			ShowLoader: true,
 		})).
 		AddSnippets(header, searchBar, buildCategoryChips(filter), earlyBirdNudge, banner, eventsSection).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical":      verticalID,
 			"page_id":       screenHome,
 			"city":          city,
@@ -440,7 +440,7 @@ func (m *Module) renderEventDetailScreen(req domain.ScreenRequest) snippets.Page
 			SecondaryButton: &secondaryCTA,
 			HelperText:      &helperTxt,
 		}).
-		WithTracking("page_loaded", map[string]any{
+		WithTracking("page_loaded", map[string]string{
 			"vertical": verticalID,
 			"page_id":  screenEventDetail,
 			"event_id": evt.ID,

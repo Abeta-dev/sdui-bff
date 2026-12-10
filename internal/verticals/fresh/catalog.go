@@ -85,7 +85,7 @@ func buildMarqueeStripSnippet() snippets.SnippetEnvelope {
 			DurationToken: atoms.MotionDurationFast,
 			LoopEffect:    atoms.MotionLoopMarquee,
 		}).
-		WithTracking("fresh_marquee_impression", map[string]any{
+		WithTracking("fresh_marquee_impression", map[string]string{
 			"vertical": verticalID,
 			"strip_id": "fresh_perks_ticker",
 		}).
@@ -130,7 +130,7 @@ func buildFlashNudgeSnippet(city string) snippets.SnippetEnvelope {
 			Enter:         atoms.MotionTransitionSlideDown,
 			DurationToken: atoms.MotionDurationFast,
 		}).
-		WithTracking("fresh_nudge_impression", map[string]any{
+		WithTracking("fresh_nudge_impression", map[string]string{
 			"vertical": verticalID,
 			"nudge_id": "fresh_flash_nudge",
 			"city":     city,
@@ -226,7 +226,7 @@ func buildDeliverySummaryComposedBlock(city string) snippets.SnippetEnvelope {
 			Enter:         atoms.MotionTransitionFadeIn,
 			DurationToken: atoms.MotionDurationNormal,
 		}).
-		WithTracking("composed_recipe_viewed", map[string]any{
+		WithTracking("composed_recipe_viewed", map[string]string{
 			"vertical": verticalID,
 			"recipe":   "express_delivery_summary",
 			"city":     city,
@@ -247,7 +247,7 @@ func buildSearchSnippet(query string) snippets.SnippetEnvelope {
 			Route: screenHome,
 		})).
 		WithLayout(sectionLayout()).
-		WithTracking("snippet_impression", map[string]any{
+		WithTracking("snippet_impression", map[string]string{
 			"vertical":   verticalID,
 			"snippet_id": "fresh_search_bar",
 			"sticky":     "true",
@@ -306,7 +306,7 @@ func buildPromoBannerSnippet(city, filter, query string, filteredCount, orderCou
 		WithIcon(atoms.NewIcon("star", 22, theming.ColorBrandPrimary)).
 		WithTag(atoms.NewTag(tagLabel, theming.ColorSuccessContainer)).
 		WithLayout(layout).
-		WithTracking("fresh_banner_impression", map[string]any{
+		WithTracking("fresh_banner_impression", map[string]string{
 			"city":           city,
 			"filter":         filter,
 			"filtered_count": strconv.Itoa(filteredCount),
@@ -331,7 +331,7 @@ func buildProductGridSnippet(items []groceryItem) snippets.SnippetEnvelope {
 		WithSpacingDp(12).
 		AddItems(cards...).
 		WithLayout(sectionLayout()).
-		WithTracking("fresh_grid_viewed", map[string]any{
+		WithTracking("fresh_grid_viewed", map[string]string{
 			"item_count": strconv.Itoa(len(items)),
 		}).
 		Build()

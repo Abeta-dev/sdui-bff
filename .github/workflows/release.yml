@@ -9,7 +9,7 @@ on:
       tag:
         description: "Optional version label for manual dry-run verification"
         required: false
-        default: "v0.1.0-rc.1"
+        default: "v0.5.0-rc.1"
 
 permissions:
   contents: read
@@ -25,13 +25,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Run brand and machine-path hygiene check
         run: |
-          chmod +x ./scripts/check_brand_hygiene.sh
+          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_docs_and_llms_freshness.py ./scripts/extract_release_notes.py
           ./scripts/check_brand_hygiene.sh
 
       - name: Secret hygiene scan (gitleaks CLI v8.30.1)
@@ -48,7 +48,7 @@ jobs:
           "${TMP_DIR}/gitleaks" git --config .gitleaks.toml --redact --verbose .
 
       - name: Set up Go 1.26.x
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: "1.26.x"
           cache-dependency-path: go.sum
@@ -68,10 +68,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go 1.26.x
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: "1.26.x"
           cache-dependency-path: go.sum
@@ -115,15 +115,29 @@ jobs:
           done
           (cd dist && sha256sum sdui-bff_* > checksums.txt)
 
+      - name: Extract structured release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          python3 ./scripts/extract_release_notes.py --tag "${VERSION}" --out dist/RELEASE_NOTES.md
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          name: Abeta SDUI Domain BFF ${{ github.ref_name }}
+          body_path: dist/RELEASE_NOTES.md
+          generate_release_notes: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/sdui-bff_*.tar.gz
             dist/sdui-bff_*.zip
             dist/checksums.txt
+
+      - name: Warm Go module proxy (proxy.golang.org)
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          curl -fsSL "https://proxy.golang.org/github.com/abeta-dev/sdui-bff/@v/${VERSION}.info" || true
 
   release-container:
     name: Build & Push Multi-Arch GHCR Container Image
@@ -136,7 +150,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
