@@ -9,7 +9,7 @@ Follow these rules whenever editing documentation, release notes, or AI-context 
 ## 1. Lock-Step Version & Contract Synchronization
 - Source of truth for versions:
   - Go version, `github.com/abeta-dev/kmp/bff`, and `github.com/abeta-dev/go-libs` come from `go.mod`.
-  - Release version (`v0.5.1`) comes from the top `## [X.Y.Z]` section of `CHANGELOG.md`.
+  - Release version (`v0.5.2`) comes from the top `## [X.Y.Z]` section of `CHANGELOG.md`.
 - Whenever versions, vertical counts (`7`), screen counts (`17`), snippet counts (`23`), atom counts (`29 Wire / 31 Compose UI / 36 ComposedNodeKinds`), or action counts (`18`) change, update **all** synchronized surfaces in the same PR:
   - `CHANGELOG.md`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
   - `llms.txt` and `llms-full.txt` (embedded at compile time via `llms_embed.go` and verified by `llms_embed_test.go`)

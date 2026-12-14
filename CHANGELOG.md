@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.5.2] - 2026-12-14
+
+### Changed & Security
+- **Ecosystem & Security Dependency Upgrade (`github.com/abeta-dev/go-libs@v0.10.0`, `github.com/abeta-dev/kmp/bff@v0.11.3`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.8.1` → **`v0.10.0`** (adding `fieldcrypto`, `urlguard`, `markdownutil`, `configlayer`, and `sse.Hub`, plus `httputil` CORS/URL/filename hardening, `cryptoutil` AEAD / `ginmw` / `tenantguard` / `httpmw` timeout / `piimask` / `logger` security hardening, `securityheaders.WithCSPResolver`, and `recovery.WithPanicHook`) and `github.com/abeta-dev/kmp/bff` `v0.11.2` → **`v0.11.3`**, while retaining `golang.org/x/net` **`v0.64.0`** (`GO-2026-7051` fix) and `golang.org/x/crypto` **`v0.60.0`**.
+- **CI/CD Supply-Chain Hardening & Dependabot Updates (`#3`, `#4`)**:
+  - Updated Docker builder base image `golang:1.26-alpine` → **`golang:1.27-alpine`** (`#3`) and Docker GitHub Actions (`setup-qemu-action@v4`, `setup-buildx-action@v4`, `login-action@v4`, `metadata-action@v6`, `build-push-action@v7`, `#4`).
+  - Pinned every GitHub Action across `.github/workflows/release.yml` and `.github/workflows/ci.yml` to immutable 40-character commit SHAs (`actions/checkout` `v7.0.1`, `actions/setup-go` `v7.1.0`, `actions/upload-artifact` `v7.0.2`, `softprops/action-gh-release` `v3.0.5`, `docker/setup-qemu-action` `v4.4.0`, `docker/setup-buildx-action` `v4.4.1`, `docker/login-action` `v4.8.0`, `docker/metadata-action` `v6.2.0`, `docker/build-push-action` `v7.4.0`) with `persist-credentials: false` on read-only checkouts.
+- **Documentation, OpenAPI & AI-Context Lock-Step Sync**:
+  - Synchronized `v0.5.2`, `github.com/abeta-dev/kmp/bff@v0.11.3`, and `github.com/abeta-dev/go-libs@v0.10.0` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/verticals-guide.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/agents/*.agent.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`, `internal/handler/openapi.go` (OpenAPI info `1.4.2`), `internal/handler/handler_test.go`, `llms_embed_test.go`, `scripts/check_docs_and_llms_freshness.py`, `scripts/extract_release_notes.py`, and `.github/workflows/release.yml`.
+
 ## [0.5.1] - 2026-12-14
 
 ### Security

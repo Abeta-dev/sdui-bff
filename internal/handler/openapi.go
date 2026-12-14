@@ -187,8 +187,8 @@ func mustBuildOpenAPISpec(name string, requireAuth bool) []byte {
 		"openapi": openAPIVersion,
 		"info": map[string]any{
 			"title":       name,
-			"version":     "1.4.1",
-			"description": "Abeta Multi-Vertical SDUI Domain BFF (v0.5.1) powered by github.com/abeta-dev/kmp/bff@v0.11.2 (kmp v0.10.1, go-libs@v0.8.1, 29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds incl. MediaPagerAtom & BoxNode corner alignment, reusable Express Quick-Commerce molecules, deterministic EnsureComponentIDs, batched SDUI Analytics ingestion & live telemetry summary, pooled LGWin=18 Brotli/gzip compression, 23 canonical SDUI snippet types including sticky search_bar, nudge_bar, marquee_strip, order_tracker, server-molded composed_block recipes, custom_slot, and graph_canvas, 18 ActionTypes, 7 ambient MotionLoopEffects, and Free-Delivery threshold FloatingCartSpec docks) across 7 stateful Super-App verticals: Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, and Abeta Pay with optional Layout Engine hydration.",
+			"version":     "1.4.2",
+			"description": "Abeta Multi-Vertical SDUI Domain BFF (v0.5.2) powered by github.com/abeta-dev/kmp/bff@v0.11.3 (kmp v0.10.1, go-libs@v0.10.0, 29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds incl. MediaPagerAtom & BoxNode corner alignment, reusable Express Quick-Commerce molecules, deterministic EnsureComponentIDs, batched SDUI Analytics ingestion & live telemetry summary, pooled LGWin=18 Brotli/gzip compression, 23 canonical SDUI snippet types including sticky search_bar, nudge_bar, marquee_strip, order_tracker, server-molded composed_block recipes, custom_slot, and graph_canvas, 18 ActionTypes, 7 ambient MotionLoopEffects, and Free-Delivery threshold FloatingCartSpec docks) across 7 stateful Super-App verticals: Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, and Abeta Pay with optional Layout Engine hydration.",
 		},
 		"servers": []map[string]any{
 			{"url": "/", "description": "Current SDUI BFF origin"},
@@ -451,7 +451,7 @@ func openAPISchemas() map[string]any {
 		},
 		"PageResponse": map[string]any{
 			"type":        "object",
-			"description": "Typed v1 SDUI PageResponse from github.com/abeta-dev/kmp/bff@v0.11.2 (29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds, 23 canonical snippet types incl. custom_slot & graph_canvas with sticky support, deterministic EnsureComponentIDs, adaptive_layout, floating_cart with free-delivery threshold nudges, and string-only tracking)",
+			"description": "Typed v1 SDUI PageResponse from github.com/abeta-dev/kmp/bff@v0.11.3 (29 Wire Atoms / 31 Compose UI Atoms / 36 ComposedNodeKinds, 23 canonical snippet types incl. custom_slot & graph_canvas with sticky support, deterministic EnsureComponentIDs, adaptive_layout, floating_cart with free-delivery threshold nudges, and string-only tracking)",
 			"properties": map[string]any{
 				"page_id": map[string]any{"type": "string"},
 				"title":   map[string]any{"type": "string"},

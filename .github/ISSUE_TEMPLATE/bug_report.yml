@@ -47,7 +47,7 @@ body:
     attributes:
       label: sdui-bff & Go Version
       description: Output of `git rev-parse --short HEAD` or release tag, plus `go version`.
-      placeholder: "v0.5.1 / Go 1.26.0"
+      placeholder: "v0.5.2 / Go 1.26.0"
     validations:
       required: true
 

@@ -12,11 +12,11 @@ Follow these rules for every `.go` file across `cmd/`, `internal/`, and root pac
 - Every vertical app under `internal/verticals/<name>/` MUST implement `domain.VerticalModule` with a compile-time interface assertion (`var _ domain.VerticalModule = (*Module)(nil)`). Never add `switch screenID` routing in `internal/usecase` or `internal/handler`.
 
 ## 2. SDUI `v1` Wire Contracts & `go-libs` Envelopes
-- Import wire types directly from `github.com/abeta-dev/kmp/bff@v0.11.2` (`pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming}`) — never redefine SDUI wire structs locally.
+- Import wire types directly from `github.com/abeta-dev/kmp/bff@v0.11.3` (`pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming}`) — never redefine SDUI wire structs locally.
 - Preserve 1:1 parity across all **23 canonical `SnippetTypes`**, **29 Wire Atoms / 31 Compose UI Atoms**, **36 `ComposedNodeKind`s**, **18 `ActionTypes`**, and **7 `MotionLoopEffect`s**.
 - Every screen returned by `DefaultScreenComposer.GetScreen` MUST be normalized via `snippets.EnsureComponentIDs(&page)`.
 - **String-Only Tracking**: All `TrackingContract.properties` maps MUST be `map[string]string` (convert ints/bools/floats with `strconv`) to stay 100% compatible with Kotlin `kotlinx.serialization`.
-- Wrap every `/api/v1/*` HTTP response using `github.com/abeta-dev/go-libs@v0.8.1` `ginmw` helpers (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`).
+- Wrap every `/api/v1/*` HTTP response using `github.com/abeta-dev/go-libs@v0.10.0` `ginmw` helpers (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`).
 - Delegate compression and ETag handling to `github.com/abeta-dev/kmp/bff/pkg/sdui/server` (`internal/handler/middleware.go`).
 
 ## 3. Concurrency, Security & Safety Bounds
