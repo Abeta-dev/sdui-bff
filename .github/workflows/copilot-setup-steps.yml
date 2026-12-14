@@ -1,0 +1,54 @@
+name: Copilot Setup Steps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copilot-setup-steps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  copilot-setup-steps:
+    name: Prepare Go 1.26 & Verification Environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go toolchain from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Download Go module dependencies
+        run: go mod download
+
+      - name: Install govulncheck vulnerability scanner
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck -version
+
+      - name: Verify repo scripts and toolchain readiness
+        run: |
+          set -euo pipefail
+          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_docs_and_llms_freshness.py ./scripts/extract_release_notes.py ./scripts/verify_all.sh
+          go version
+          python3 --version
+          ./scripts/check_brand_hygiene.sh
+          python3 ./scripts/check_docs_and_llms_freshness.py

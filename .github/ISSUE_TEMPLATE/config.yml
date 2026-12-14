@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report (Private Advisory)
+    url: https://github.com/Abeta-dev/sdui-bff/security/advisories/new
+    about: Report security vulnerabilities privately via GitHub Security Advisories instead of opening a public issue.
+  - name: Abeta KMP Client Kit Issues
+    url: https://github.com/Abeta-dev/kmp/issues
+    about: Report Kotlin Multiplatform or Compose Multiplatform SDUI renderer/SDK issues in Abeta-dev/kmp.
+  - name: Abeta Layout Engine Issues
+    url: https://github.com/Abeta-dev/layout-engine/issues
+    about: Report dynamic CMS layout rules, targeting schedules, or Visual Layout Studio issues in Abeta-dev/layout-engine.

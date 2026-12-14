@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.5.1] - 2026-12-14
+
+### Security
+- **Ecosystem & Security Dependency Patch (`github.com/abeta-dev/go-libs@v0.8.1`, `github.com/abeta-dev/kmp/bff@v0.11.2`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.7.1` → **`v0.8.1`** and `github.com/abeta-dev/kmp/bff` `v0.11.1` → **`v0.11.2`**, updating transitive `golang.org/x/net` `v0.62.0` → **`v0.64.0`** (patching **`GO-2026-7051`**) and `golang.org/x/crypto` `v0.59.0` → **`v0.60.0`**.
+
+### Added
+- **GitHub Copilot Instructions & Custom Agents Suite**:
+  - Added repository-wide `.github/copilot-instructions.md` covering grounding order, Go `1.26.0` Clean Architecture, 7 stateful SDUI verticals, 1:1 SDUI `v1` wire contracts (`kmp/bff@v0.11.2`, 23 canonical snippet types), OpenAPI 3.1 parity, distroless OCI build, and `./scripts/verify_all.sh`.
+  - Added path-scoped instructions in `.github/instructions/{go,docs,workflows}.instructions.md`.
+  - Added 4 official GitHub Custom Agents in `.github/agents/{pr-reviewer,security-auditor,docs-sync,sdui-platform-engineer}.agent.md`.
+- **Fork-Safe, SHA-Pinned GitHub Agent, Security & Supply-Chain Workflows**:
+  - Added `.github/workflows/copilot-setup-steps.yml` (`copilot-setup-steps` job with SHA-pinned checkout/setup-go, module download, and `govulncheck`).
+  - Added hardened maintainer-gated `/ai-review` workflow (`.github/workflows/ai-pr-review.yml`) verifying `admin`/`write` collaborator permission, checking out trusted `main` only, isolating untrusted PR payloads in `<UNTRUSTED_PR_DATA>`, auto-detecting `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY`, and posting a sticky advisory comment (`<!-- abeta-ai-pr-review -->`).
+  - Added zero-secret, zero-checkout deterministic issue classifier & contributor router (`.github/workflows/issue-triage.yml`, `<!-- abeta-issue-triage -->`).
+  - Added SHA-pinned CodeQL static analysis (`.github/workflows/codeql.yml`, `go` + `actions` matrix) and OpenSSF Scorecard supply-chain security workflow (`.github/workflows/scorecard.yml`, `publish_results: true`).
+  - Added weekly grouped `.github/dependabot.yml` (`gomod`, `github-actions`, `docker`) and structured Issue Forms in `.github/ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml,config.yml}` routing vulnerability reports to private GitHub Security Advisories.
+
+### Changed
+- Synchronized `v0.5.1`, `github.com/abeta-dev/kmp/bff@v0.11.2`, and `github.com/abeta-dev/go-libs@v0.8.1` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/verticals-guide.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `internal/handler/openapi.go`, `internal/handler/handler_test.go`, `llms_embed_test.go`, `scripts/check_docs_and_llms_freshness.py`, `scripts/extract_release_notes.py`, and `.github/workflows/release.yml`.
+
 ## [0.5.0] - 2026-12-10
 
 ### Changed

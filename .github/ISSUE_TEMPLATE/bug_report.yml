@@ -1,0 +1,99 @@
+name: Bug Report
+description: Report a bug in Abeta SDUI Domain BFF (verticals, wire contracts, Layout Engine hydration, analytics, or container/CI).
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug in **`Abeta-dev/sdui-bff`**!
+        If you are reporting a security vulnerability, please use [GitHub Security Advisories](https://github.com/Abeta-dev/sdui-bff/security/advisories/new) instead of a public issue.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area / Vertical
+      options:
+        - Abeta Fresh (fresh-home / store-home)
+        - Abeta Bites (bites-home / bites-restaurant / bites-order-track)
+        - Abeta Pulse (pulse-home / pulse-event-detail)
+        - Abeta Mart (mart-home / mart-product-detail)
+        - Abeta Spark (spark-deck / spark-matches)
+        - Abeta Trade (trade-home / trade-supplier)
+        - Abeta Pay (pay-home / pay-transfer / pay-cards / pay-receipt)
+        - ScreenComposer / Layout Engine Hydration
+        - Analytics Endpoints (/api/v1/analytics/*)
+        - OpenAPI / Docs / llms*.txt
+        - Docker / CI / Workflows
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Runtime Mode
+      options:
+        - Standalone (LAYOUT_ENGINE_URL unset)
+        - Integrated with Abeta-dev/layout-engine (LAYOUT_ENGINE_URL set)
+        - Docker Compose 3-Service Stack
+        - Unit / Integration Test Suite
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: sdui-bff & Go Version
+      description: Output of `git rev-parse --short HEAD` or release tag, plus `go version`.
+      placeholder: "v0.5.1 / Go 1.26.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear and concise summary of what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Include the screen ID, query params, targeting headers, or curl command.
+      placeholder: |
+        1. Run `go run ./cmd/sdui-bff`
+        2. Send `curl "http://localhost:8085/api/v1/screens/fresh-home?city=Bengaluru"`
+        3. Observe response...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Describe what you expected to happen and what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, JSON Payload, or Test Output
+      description: Paste relevant sanitized logs or `go test -race` output (redact any JWTs or credentials).
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I confirmed this is not a security vulnerability (security issues belong in private Security Advisories).
+          required: true
+        - label: I redacted all secrets, tokens, and personal data from logs and payloads.
+          required: true
