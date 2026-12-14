@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `abeta-dev/sdui-bff`
 
-This repository is **Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.5.1`), a standalone **Go `1.26.0`** Clean Architecture Backend-for-Frontend powering **7 stateful SDUI verticals** for `Abeta-dev/kmp` with optional dynamic CMS hydration from `Abeta-dev/layout-engine`.
+This repository is **Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.5.2`), a standalone **Go `1.26.0`** Clean Architecture Backend-for-Frontend powering **7 stateful SDUI verticals** for `Abeta-dev/kmp` with optional dynamic CMS hydration from `Abeta-dev/layout-engine`.
 
 ---
 
@@ -30,16 +30,16 @@ Path-scoped rules live in [`.github/instructions/`](instructions/):
    - **Abeta Fresh** (`abeta-fresh`), **Abeta Bites** (`abeta-bites`), **Abeta Pulse** (`abeta-pulse`), **Abeta Mart** (`abeta-mart`), **Abeta Spark** (`abeta-spark`), **Abeta Trade** (`abeta-trade`), and **Abeta Pay** (`abeta-pay`).
    - Every vertical implements `domain.VerticalModule` (`var _ domain.VerticalModule = (*Module)(nil)`) and guards mutable state with `sync.RWMutex` (strictly race-free under `go test -count=1 -race -cover ./...`).
    - Never add monolithic `switch screenID` blocks in `internal/usecase` or `internal/handler`.
-3. **1:1 SDUI `v1` Wire Schema (`github.com/abeta-dev/kmp/bff@v0.11.2`)**:
-   - Reuse typed wire contracts directly from `github.com/abeta-dev/kmp/bff@v0.11.2` (`pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming}`): **29 Wire Atoms / 31 Compose UI Atoms**, **23 canonical SnippetTypes** (including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, `composed_block`, `custom_slot`, `graph_canvas` across **36 `ComposedNodeKind`s**), Express Quick-Commerce `molecules`, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, and `FloatingCartSpec` Free-Delivery threshold docks.
+3. **1:1 SDUI `v1` Wire Schema (`github.com/abeta-dev/kmp/bff@v0.11.3`)**:
+   - Reuse typed wire contracts directly from `github.com/abeta-dev/kmp/bff@v0.11.3` (`pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming}`): **29 Wire Atoms / 31 Compose UI Atoms**, **23 canonical SnippetTypes** (including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, `composed_block`, `custom_slot`, `graph_canvas` across **36 `ComposedNodeKind`s**), Express Quick-Commerce `molecules`, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, and `FloatingCartSpec` Free-Delivery threshold docks.
    - `internal/usecase/composer.go` MUST normalize every returned `PageResponse` through `snippets.EnsureComponentIDs(&page)`.
    - **String-Only Tracking Rule**: Every `TrackingContract.properties` map MUST use `map[string]string` (string values only) to match Kotlin `kotlinx.serialization` `Map<String, String>`.
-   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.8.1` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`) and return structured `follow_up_actions` on mutations.
+   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.10.0` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`) and return structured `follow_up_actions` on mutations.
 4. **Dual-Mode Standalone & Layout Engine Hydration**:
    - When `LAYOUT_ENGINE_URL` is unset, `sdui-bff` starts cleanly on `:8085` with zero external dependencies (`X-SDUI-Source: standalone`).
    - When configured, `internal/infra/layoutclient.Client` enforces bounded timeouts (`5s` screen fetch, `1.5s` health), a `4 MiB` response cap, forwards targeting headers (`X-Tenant-ID`, `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`), and degrades gracefully to `standalone-fallback` on errors or `404`.
 5. **OpenAPI 3.1, Embedded `llms*.txt` & Distroless OCI Build Parity**:
-   - Keep `internal/handler/openapi.go` (`/openapi.json`, `/docs`), `llms.txt` / `llms-full.txt` (`llms_embed.go` & `llms_embed_test.go`), `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/*.md`, `skills/`, and `agents/` synchronized with `go.mod` and the release version (`v0.5.1`).
+   - Keep `internal/handler/openapi.go` (`/openapi.json`, `/docs`), `llms.txt` / `llms-full.txt` (`llms_embed.go` & `llms_embed_test.go`), `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/*.md`, `skills/`, and `agents/` synchronized with `go.mod` and the release version (`v0.5.2`).
    - Keep `Dockerfile` building a static `CGO_ENABLED=0` binary (`-trimpath`) into `gcr.io/distroless/static-debian12:nonroot` running as `nonroot:nonroot` on port `8085` with the `7 stateful vertical apps` OCI description label intact.
 6. **Brand, Path & Security Hygiene**:
    - Use strictly Abeta showcase brands (`Abeta Fresh`, `Abeta Bites`, `Abeta Pulse`, `Abeta Mart`, `Abeta Spark`, `Abeta Trade`, `Abeta Pay`) and `abeta-dev` / `Abeta-dev`.

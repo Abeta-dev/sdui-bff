@@ -81,8 +81,10 @@ def main() -> int:
     stale_tokens = [
         "kmp/bff@v0.6.0",
         "kmp/bff@v0.11.1",
+        "kmp/bff@v0.11.2",
         "go-libs@v0.4.0",
         "go-libs@v0.7.1",
+        "go-libs@v0.8.1",
         "21 canonical",
         "21 snippet",
         "6-App Live Showcase",
