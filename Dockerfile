@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build static Go 1.26 binary (CGO_ENABLED=0)
 # -----------------------------------------------------------------------------
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /src
 
