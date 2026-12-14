@@ -58,11 +58,12 @@ def main() -> int:
         "docs/verticals-guide.md",
         "skills/abeta-sdui-bff/SKILL.md",
         "agents/bff-engineer.md",
+        ".github/copilot-instructions.md",
     ]:
         require(rel, f"kmp/bff@{bff_ver}", "kmp/bff version")
         require(rel, "23", "23 canonical snippet types count")
 
-    for rel in ["README.md", "AGENTS.md", "llms.txt", "llms-full.txt"]:
+    for rel in ["README.md", "AGENTS.md", "llms.txt", "llms-full.txt", ".github/copilot-instructions.md"]:
         require(rel, f"go-libs@{golibs_ver}", "go-libs version")
         require(rel, f"v{app_ver}", "sdui-bff release version")
         require(rel, go_ver, "Go toolchain version")
@@ -79,7 +80,9 @@ def main() -> int:
     # 3. Guard against stale previous refs in non-changelog docs.
     stale_tokens = [
         "kmp/bff@v0.6.0",
+        "kmp/bff@v0.11.1",
         "go-libs@v0.4.0",
+        "go-libs@v0.7.1",
         "21 canonical",
         "21 snippet",
         "6-App Live Showcase",
@@ -97,6 +100,7 @@ def main() -> int:
         "docs/verticals-guide.md",
         "skills/abeta-sdui-bff/SKILL.md",
         "agents/bff-engineer.md",
+        ".github/copilot-instructions.md",
         "Dockerfile",
         "internal/handler/openapi.go",
     ]:

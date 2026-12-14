@@ -1,0 +1,60 @@
+name: Feature Request
+description: Propose a new vertical module, SDUI wire contract capability, Layout Engine enhancement, or developer experience improvement.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **`Abeta-dev/sdui-bff`**!
+        Please review [`docs/architecture.md`](https://github.com/Abeta-dev/sdui-bff/blob/main/docs/architecture.md) and [`docs/verticals-guide.md`](https://github.com/Abeta-dev/sdui-bff/blob/main/docs/verticals-guide.md) when proposing architectural or vertical changes.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - New OCP VerticalModule
+        - Existing Vertical Enhancement
+        - SDUI Wire Contract / kmp/bff Parity
+        - Layout Engine Integration
+        - Analytics & Telemetry
+        - OpenAPI / Docs / AI Agents
+        - CI / Container / Developer Experience
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement & Motivation
+      description: What user, vertical, or platform problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution & API / Wire Contract Impact
+      description: Describe endpoints, screen IDs, kmp/bff snippets/atoms/molecules, follow_up_actions, or configuration changes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative designs or workarounds you evaluated.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Architectural Alignment
+      options:
+        - label: Compatible with strict Clean Architecture (`internal/domain` purity) and Open/Closed `domain.VerticalModule` composition.
+          required: true
+        - label: Preserves 1:1 `github.com/abeta-dev/kmp/bff` wire parity, string-only `TrackingContract.properties`, and zero-dependency standalone startup.
+          required: true

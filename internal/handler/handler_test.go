@@ -132,7 +132,9 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 		}
 		rawSpec := wSpec.Body.String()
 		for _, token := range []string{
-			"github.com/abeta-dev/kmp/bff@v0.11.1",
+			"(v0.5.1)",
+			"github.com/abeta-dev/kmp/bff@v0.11.2",
+			"go-libs@v0.8.1",
 			"29 Wire Atoms",
 			"31 Compose UI Atoms",
 			"36 ComposedNodeKinds",
@@ -151,7 +153,7 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 			"AnalyticsSummary",
 		} {
 			if !strings.Contains(rawSpec, token) {
-				t.Errorf("OpenAPI spec missing v0.11.1 contract token %q", token)
+				t.Errorf("OpenAPI spec missing v0.11.2 contract token %q", token)
 			}
 		}
 		paths, _ := spec["paths"].(map[string]any)
