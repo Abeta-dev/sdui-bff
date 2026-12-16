@@ -13,9 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/abeta-dev/go-app-kit/notifications"
+	"github.com/abeta-dev/go-app-kit/outbox"
 	"github.com/abeta-dev/go-libs/env"
+	"github.com/abeta-dev/go-libs/fieldcrypto"
 	"github.com/abeta-dev/go-libs/logger"
 	"github.com/abeta-dev/go-libs/shutdown"
+	"github.com/abeta-dev/sdui-bff/internal/domain"
 	"github.com/abeta-dev/sdui-bff/internal/handler"
 	"github.com/abeta-dev/sdui-bff/internal/infra/analyticsstore"
 	"github.com/abeta-dev/sdui-bff/internal/infra/layoutclient"
@@ -29,6 +33,7 @@ import (
 	"github.com/abeta-dev/sdui-bff/internal/verticals/spark"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/trade"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Build metadata injected at compile time via -ldflags -X.
@@ -39,24 +44,32 @@ var (
 )
 
 type appConfig struct {
-	Port             string
-	Addr             string
-	GinMode          string
-	LogLevel         string
-	LayoutEngineURL  string
-	JWTSecret        string
-	RateLimitRPS     float64
-	AllowedOrigins   []string
-	ReadTimeout      time.Duration
-	WriteTimeout     time.Duration
-	IdleTimeout      time.Duration
-	ShutdownTimeout  time.Duration
-	VAPIDSubject     string
-	VAPIDPublicKey   string
-	VAPIDPrivateKey  string
-	FCMProjectID     string
-	FCMClientEmail   string
-	FCMPrivateKeyPEM string
+	Port              string
+	Addr              string
+	GinMode           string
+	LogLevel          string
+	LayoutEngineURL   string
+	JWTSecret         string
+	RateLimitRPS      float64
+	AllowedOrigins    []string
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
+	IdleTimeout       time.Duration
+	ShutdownTimeout   time.Duration
+	VAPIDSubject      string
+	VAPIDPublicKey    string
+	VAPIDPrivateKey   string
+	FCMProjectID      string
+	FCMClientEmail    string
+	FCMPrivateKeyPEM  string
+	APNSTeamID        string
+	APNSKeyID         string
+	APNSBundleID      string
+	APNSPrivateKeyPEM string
+	APNSSandbox       bool
+	DatabaseURL       string
+	PushEncryptionKey string
+	PushAutoMigrate   bool
 }
 
 func loadConfig() appConfig {
@@ -89,24 +102,32 @@ func loadConfig() appConfig {
 	}
 
 	return appConfig{
-		Port:             port,
-		Addr:             addr,
-		GinMode:          env.String("GIN_MODE", gin.ReleaseMode),
-		LogLevel:         strings.ToLower(strings.TrimSpace(env.String("LOG_LEVEL", "info"))),
-		LayoutEngineURL:  strings.TrimSpace(env.String("LAYOUT_ENGINE_URL", "")),
-		JWTSecret:        strings.TrimSpace(env.String("JWT_SECRET", "")),
-		RateLimitRPS:     rateLimitRPS,
-		AllowedOrigins:   origins,
-		ReadTimeout:      env.Duration("HTTP_READ_TIMEOUT", 10*time.Second),
-		WriteTimeout:     env.Duration("HTTP_WRITE_TIMEOUT", 15*time.Second),
-		IdleTimeout:      env.Duration("HTTP_IDLE_TIMEOUT", 60*time.Second),
-		ShutdownTimeout:  env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
-		VAPIDSubject:     strings.TrimSpace(env.String("PUSH_VAPID_SUBJECT", "")),
-		VAPIDPublicKey:   strings.TrimSpace(env.String("PUSH_VAPID_PUBLIC_KEY", "")),
-		VAPIDPrivateKey:  strings.TrimSpace(env.String("PUSH_VAPID_PRIVATE_KEY", "")),
-		FCMProjectID:     strings.TrimSpace(env.String("FCM_PROJECT_ID", "")),
-		FCMClientEmail:   strings.TrimSpace(env.String("FCM_CLIENT_EMAIL", "")),
-		FCMPrivateKeyPEM: strings.TrimSpace(env.String("FCM_PRIVATE_KEY_PEM", "")),
+		Port:              port,
+		Addr:              addr,
+		GinMode:           env.String("GIN_MODE", gin.ReleaseMode),
+		LogLevel:          strings.ToLower(strings.TrimSpace(env.String("LOG_LEVEL", "info"))),
+		LayoutEngineURL:   strings.TrimSpace(env.String("LAYOUT_ENGINE_URL", "")),
+		JWTSecret:         strings.TrimSpace(env.String("JWT_SECRET", "")),
+		RateLimitRPS:      rateLimitRPS,
+		AllowedOrigins:    origins,
+		ReadTimeout:       env.Duration("HTTP_READ_TIMEOUT", 10*time.Second),
+		WriteTimeout:      env.Duration("HTTP_WRITE_TIMEOUT", 15*time.Second),
+		IdleTimeout:       env.Duration("HTTP_IDLE_TIMEOUT", 60*time.Second),
+		ShutdownTimeout:   env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		VAPIDSubject:      strings.TrimSpace(env.String("PUSH_VAPID_SUBJECT", "")),
+		VAPIDPublicKey:    strings.TrimSpace(env.String("PUSH_VAPID_PUBLIC_KEY", "")),
+		VAPIDPrivateKey:   strings.TrimSpace(env.String("PUSH_VAPID_PRIVATE_KEY", "")),
+		FCMProjectID:      strings.TrimSpace(env.String("FCM_PROJECT_ID", "")),
+		FCMClientEmail:    strings.TrimSpace(env.String("FCM_CLIENT_EMAIL", "")),
+		FCMPrivateKeyPEM:  strings.TrimSpace(env.String("FCM_PRIVATE_KEY_PEM", "")),
+		APNSTeamID:        strings.TrimSpace(env.String("APNS_TEAM_ID", "")),
+		APNSKeyID:         strings.TrimSpace(env.String("APNS_KEY_ID", "")),
+		APNSBundleID:      strings.TrimSpace(env.String("APNS_BUNDLE_ID", "")),
+		APNSPrivateKeyPEM: strings.TrimSpace(env.String("APNS_PRIVATE_KEY_PEM", "")),
+		APNSSandbox:       strings.EqualFold(strings.TrimSpace(env.String("APNS_SANDBOX", "false")), "true"),
+		DatabaseURL:       strings.TrimSpace(env.String("DATABASE_URL", "")),
+		PushEncryptionKey: strings.TrimSpace(env.String("PUSH_ENCRYPTION_KEY", "")),
+		PushAutoMigrate:   strings.EqualFold(strings.TrimSpace(env.String("PUSH_AUTO_MIGRATE", "false")), "true"),
 	}
 }
 
@@ -158,20 +179,67 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 	analyticsStore := analyticsstore.NewInMemoryStore(0)
 	analyticsSvc := usecase.NewAnalyticsService(analyticsStore)
 
-	pStore := pushstore.NewStore(0)
+	var (
+		pushInboxStore  domain.PushInboxStore
+		pushDeviceStore notifications.PushDeviceStore
+		pgPool          *pgxpool.Pool
+	)
+	if cfg.DatabaseURL != "" && len(cfg.PushEncryptionKey) >= fieldcrypto.MinKeyLength {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		pool, poolErr := pgxpool.New(ctx, cfg.DatabaseURL)
+		cancel()
+		if poolErr != nil {
+			log.Warn("postgres pool init failed; falling back to in-memory push store", slog.Any("error", poolErr))
+		} else {
+			keyring, krErr := fieldcrypto.NewKeyring([]byte(cfg.PushEncryptionKey), fieldcrypto.WithInfo("sdui-bff:push"))
+			if krErr != nil {
+				pool.Close()
+				log.Warn("push fieldcrypto keyring init failed; falling back to in-memory push store", slog.Any("error", krErr))
+			} else {
+				pgOutbox := outbox.NewPGStore(pool)
+				pgPushStore, pgErr := pushstore.NewPGStore(pool, keyring, pushstore.WithPGOutboxStore(pgOutbox))
+				if pgErr != nil {
+					pool.Close()
+					log.Warn("postgres push store init failed; falling back to in-memory push store", slog.Any("error", pgErr))
+				} else {
+					if cfg.PushAutoMigrate {
+						migCtx, migCancel := context.WithTimeout(context.Background(), 15*time.Second)
+						if migErr := pgPushStore.ApplyMigrations(migCtx); migErr != nil {
+							log.Warn("postgres push auto-migration failed", slog.Any("error", migErr))
+						}
+						migCancel()
+					}
+					pgPool = pool
+					pushInboxStore = pgPushStore
+					pushDeviceStore = pgPushStore.DeviceStore()
+				}
+			}
+		}
+	}
+	if pushInboxStore == nil {
+		memStore := pushstore.NewStore(0)
+		pushInboxStore = memStore
+		pushDeviceStore = memStore.DeviceStore()
+	}
+
 	sseBroadcaster := pushstore.NewSSEBroadcaster()
-	deliveryEngine, err := pushstore.NewDeliveryEngine(pStore.DeviceStore(), pushstore.EngineConfig{
-		VAPIDSubject:     cfg.VAPIDSubject,
-		VAPIDPublicKey:   cfg.VAPIDPublicKey,
-		VAPIDPrivateKey:  cfg.VAPIDPrivateKey,
-		FCMProjectID:     cfg.FCMProjectID,
-		FCMClientEmail:   cfg.FCMClientEmail,
-		FCMPrivateKeyPEM: cfg.FCMPrivateKeyPEM,
+	deliveryEngine, err := pushstore.NewDeliveryEngine(pushDeviceStore, pushstore.EngineConfig{
+		VAPIDSubject:      cfg.VAPIDSubject,
+		VAPIDPublicKey:    cfg.VAPIDPublicKey,
+		VAPIDPrivateKey:   cfg.VAPIDPrivateKey,
+		FCMProjectID:      cfg.FCMProjectID,
+		FCMClientEmail:    cfg.FCMClientEmail,
+		FCMPrivateKeyPEM:  cfg.FCMPrivateKeyPEM,
+		APNSTeamID:        cfg.APNSTeamID,
+		APNSKeyID:         cfg.APNSKeyID,
+		APNSBundleID:      cfg.APNSBundleID,
+		APNSPrivateKeyPEM: cfg.APNSPrivateKeyPEM,
+		APNSSandbox:       cfg.APNSSandbox,
 	})
 	if err != nil {
 		log.Warn("push delivery engine initialized in inbox-only mode", slog.Any("error", err))
 	}
-	pushSvc := usecase.NewPushService(pStore, deliveryEngine, sseBroadcaster)
+	pushSvc := usecase.NewPushService(pushInboxStore, deliveryEngine, sseBroadcaster)
 
 	router := handler.NewRouter(handler.Dependencies{
 		Composer:        composer,
@@ -207,7 +275,12 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 	}
-	srv.RegisterOnShutdown(sseBroadcaster.Hub().CloseAll)
+	srv.RegisterOnShutdown(func() {
+		sseBroadcaster.Hub().CloseAll()
+		if pgPool != nil {
+			pgPool.Close()
+		}
+	})
 	return srv
 }
 

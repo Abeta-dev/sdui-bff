@@ -38,6 +38,7 @@ type PushConfigResponse struct {
 	VAPIDPublicKey      string   `json:"vapid_public_key"`
 	WebPushEnabled      bool     `json:"web_push_enabled"`
 	FCMEnabled          bool     `json:"fcm_enabled"`
+	APNSEnabled         bool     `json:"apns_enabled"`
 	InboxSSEURL         string   `json:"inbox_sse_url"`
 	SupportedTransports []string `json:"supported_transports"`
 	Categories          []string `json:"categories"`
@@ -223,11 +224,12 @@ type PushInboxStore interface {
 	RecordReceipt(ctx context.Context, tenantID, userID string, req PushReceiptRequest) (PushReceiptRecord, error)
 }
 
-// PushDeliveryEngine wraps go-app-kit/notifications Web Push & FCM senders and dispatcher.
+// PushDeliveryEngine wraps go-app-kit/notifications Web Push, FCM, and APNs senders and dispatcher.
 type PushDeliveryEngine interface {
 	PublicVAPIDKey() string
 	WebPushEnabled() bool
 	FCMEnabled() bool
+	APNSEnabled() bool
 	DispatchToUser(ctx context.Context, tenantID, userID string, prefs PushPreferences, item NotificationInboxItem) (PushDispatchOutcome, error)
 }
 

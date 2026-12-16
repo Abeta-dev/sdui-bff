@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `abeta-dev/sdui-bff`
 
-This repository is **Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.6.0`), a standalone **Go `1.26.0`** Clean Architecture Backend-for-Frontend powering **7 stateful SDUI verticals** plus multi-platform Web Push/FCM & durable Notification Inbox/SSE (`github.com/abeta-dev/go-app-kit@v0.11.0`) for `Abeta-dev/kmp` and `@abeta.dev/push` with optional dynamic CMS hydration from `Abeta-dev/layout-engine`.
+This repository is **Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.7.0`), a standalone **Go `1.26.0`** Clean Architecture Backend-for-Frontend powering **7 stateful SDUI verticals** plus multi-platform Web Push/FCM & durable Notification Inbox/SSE (`github.com/abeta-dev/go-app-kit@v0.12.0`) for `Abeta-dev/kmp` and `@abeta.dev/push` with optional dynamic CMS hydration from `Abeta-dev/layout-engine`.
 
 ---
 
@@ -39,7 +39,7 @@ Path-scoped rules live in [`.github/instructions/`](instructions/):
    - When `LAYOUT_ENGINE_URL` is unset, `sdui-bff` starts cleanly on `:8085` with zero external dependencies (`X-SDUI-Source: standalone`).
    - When configured, `internal/infra/layoutclient.Client` enforces bounded timeouts (`5s` screen fetch, `1.5s` health), a `4 MiB` response cap, forwards targeting headers (`X-Tenant-ID`, `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`), and degrades gracefully to `standalone-fallback` on errors or `404`.
 5. **OpenAPI 3.1, Embedded `llms*.txt` & Distroless OCI Build Parity**:
-   - Keep `internal/handler/openapi.go` (`/openapi.json`, `/docs`), `llms.txt` / `llms-full.txt` (`llms_embed.go` & `llms_embed_test.go`), `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/*.md`, `skills/`, and `agents/` synchronized with `go.mod` and the release version (`v0.6.0`).
+   - Keep `internal/handler/openapi.go` (`/openapi.json`, `/docs`), `llms.txt` / `llms-full.txt` (`llms_embed.go` & `llms_embed_test.go`), `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/*.md`, `skills/`, and `agents/` synchronized with `go.mod` and the release version (`v0.7.0`).
    - Keep `Dockerfile` building a static `CGO_ENABLED=0` binary (`-trimpath`) into `gcr.io/distroless/static-debian12:nonroot` running as `nonroot:nonroot` on port `8085` with the `7 stateful vertical apps` OCI description label intact.
 6. **Brand, Path & Security Hygiene**:
    - Use strictly Abeta showcase brands (`Abeta Fresh`, `Abeta Bites`, `Abeta Pulse`, `Abeta Mart`, `Abeta Spark`, `Abeta Trade`, `Abeta Pay`) and `abeta-dev` / `Abeta-dev`.

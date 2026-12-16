@@ -42,14 +42,15 @@ func NewPushService(
 // Config returns public push capabilities and the active VAPID public key.
 func (s *PushService) Config() domain.PushConfigResponse {
 	var pubKey string
-	var webEnabled, fcmEnabled bool
+	var webEnabled, fcmEnabled, apnsEnabled bool
 	if s.delivery != nil {
 		pubKey = s.delivery.PublicVAPIDKey()
 		webEnabled = s.delivery.WebPushEnabled()
 		fcmEnabled = s.delivery.FCMEnabled()
+		apnsEnabled = s.delivery.APNSEnabled()
 	}
 
-	transports := make([]string, 0, 4)
+	transports := make([]string, 0, 5)
 	if webEnabled {
 		transports = append(transports, domain.PushTransportWebVAPID)
 	}
@@ -60,11 +61,15 @@ func (s *PushService) Config() domain.PushConfigResponse {
 			domain.PushTransportFCMIOS,
 		)
 	}
+	if apnsEnabled {
+		transports = append(transports, domain.PushTransportAPNSIOS)
+	}
 
 	return domain.PushConfigResponse{
 		VAPIDPublicKey:      pubKey,
 		WebPushEnabled:      webEnabled,
 		FCMEnabled:          fcmEnabled,
+		APNSEnabled:         apnsEnabled,
 		InboxSSEURL:         "/api/v1/notifications/stream",
 		SupportedTransports: transports,
 		Categories:          slices.Clone(domain.DefaultPushCategories),

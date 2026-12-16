@@ -470,7 +470,7 @@ func (s *Store) RecordReceipt(ctx context.Context, tenantID, userID string, req 
 	return rec, nil
 }
 
-// EngineConfig configures the go-app-kit/notifications Web Push & FCM senders.
+// EngineConfig configures the go-app-kit/notifications Web Push, FCM HTTP v1, and APNs HTTP/2 (.p8) senders.
 type EngineConfig struct {
 	VAPIDSubject        string
 	VAPIDPublicKey      string
@@ -478,17 +478,27 @@ type EngineConfig struct {
 	FCMProjectID        string
 	FCMClientEmail      string
 	FCMPrivateKeyPEM    string
+	FCMBaseURL          string
+	FCMTokenURL         string
+	APNSTeamID          string
+	APNSKeyID           string
+	APNSBundleID        string
+	APNSPrivateKeyPEM   string
+	APNSSandbox         bool
+	APNSBaseURL         string
 	WebPushHTTPClient   notifications.HTTPClient
 	FCMHTTPClient       notifications.HTTPClient
+	APNSHTTPClient      notifications.HTTPClient
 	AllowedWebPushHosts []string
 }
 
 // DeliveryEngine wraps go-app-kit/notifications WebPushSender, optional FCMSender,
-// and PushDispatcher to dispatch encrypted push payloads across registered devices.
+// optional APNSSender, and PushDispatcher to dispatch encrypted push payloads across registered devices.
 type DeliveryEngine struct {
 	store          notifications.PushDeviceStore
 	webPush        *notifications.WebPushSender
 	fcm            *notifications.FCMSender
+	apns           *notifications.APNSSender
 	vapidPublicKey string
 	nowFunc        func() time.Time
 }
@@ -531,6 +541,7 @@ func NewDeliveryEngine(store notifications.PushDeviceStore, cfg EngineConfig) (*
 		tokenProvider, tpErr := notifications.NewServiceAccountTokenProvider(notifications.ServiceAccountTokenConfig{
 			ClientEmail:   cfg.FCMClientEmail,
 			PrivateKeyPEM: cfg.FCMPrivateKeyPEM,
+			TokenURL:      cfg.FCMTokenURL,
 			HTTPClient:    cfg.FCMHTTPClient,
 		})
 		if tpErr != nil {
@@ -538,6 +549,7 @@ func NewDeliveryEngine(store notifications.PushDeviceStore, cfg EngineConfig) (*
 		}
 		fcmSender, err = notifications.NewFCMSender(notifications.FCMConfig{
 			ProjectID:     projectID,
+			BaseURL:       cfg.FCMBaseURL,
 			TokenProvider: tokenProvider,
 			HTTPClient:    cfg.FCMHTTPClient,
 		})
@@ -546,10 +558,30 @@ func NewDeliveryEngine(store notifications.PushDeviceStore, cfg EngineConfig) (*
 		}
 	}
 
+	var apnsSender *notifications.APNSSender
+	if strings.TrimSpace(cfg.APNSTeamID) != "" &&
+		strings.TrimSpace(cfg.APNSKeyID) != "" &&
+		strings.TrimSpace(cfg.APNSBundleID) != "" &&
+		strings.TrimSpace(cfg.APNSPrivateKeyPEM) != "" {
+		apnsSender, err = notifications.NewAPNSSender(notifications.APNSConfig{
+			TeamID:        cfg.APNSTeamID,
+			KeyID:         cfg.APNSKeyID,
+			BundleID:      cfg.APNSBundleID,
+			PrivateKeyPEM: cfg.APNSPrivateKeyPEM,
+			Sandbox:       cfg.APNSSandbox,
+			BaseURL:       cfg.APNSBaseURL,
+			HTTPClient:    cfg.APNSHTTPClient,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("init apns sender: %w", err)
+		}
+	}
+
 	return &DeliveryEngine{
 		store:          store,
 		webPush:        webPush,
 		fcm:            fcmSender,
+		apns:           apnsSender,
 		vapidPublicKey: pubKey,
 		nowFunc:        func() time.Time { return time.Now().UTC() },
 	}, nil
@@ -570,6 +602,11 @@ func (e *DeliveryEngine) FCMEnabled() bool {
 	return e.fcm != nil
 }
 
+// APNSEnabled reports whether direct APNs HTTP/2 (.p8) delivery is configured.
+func (e *DeliveryEngine) APNSEnabled() bool {
+	return e.apns != nil
+}
+
 // DispatchToUser routes a persisted notification item through go-app-kit/notifications.PushDispatcher,
 // applying recipient quiet hours and automatically revoking unregistered devices.
 func (e *DeliveryEngine) DispatchToUser(
@@ -583,6 +620,9 @@ func (e *DeliveryEngine) DispatchToUser(
 	}
 
 	var opts []notifications.PushDispatcherOption
+	if e.apns != nil {
+		opts = append(opts, notifications.WithPushAPNS(e.apns))
+	}
 	if e.nowFunc != nil {
 		opts = append(opts, notifications.WithPushClock(e.nowFunc))
 	}
