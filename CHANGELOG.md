@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.7.0] - 2026-12-16
+
+### Added
+- **Production PostgreSQL (`pgx/v5`) Push/Inbox Store, `go-libs/fieldcrypto` At-Rest Encryption, DPDP/GDPR Consent Receipts & Transactional Outbox (`github.com/abeta-dev/go-app-kit@v0.12.0`)**:
+  - Added embedded PostgreSQL DDL migration (`internal/infra/pushstore/migrations/001_push_notifications.sql`) provisioning `push_devices` (`UNIQUE(tenant_id, device_id)`), `push_preferences`, `notification_inbox`, `push_receipts`, `push_consent_receipts`, and `outbox_events` (exact schema parity with `go-app-kit/outbox`).
+  - Added `pushstore.PGStore` (`internal/infra/pushstore/pg_store.go`) implementing `domain.PushInboxStore` and `notifications.PushDeviceStore` with AAD-bound AES-256-GCM field encryption (`go-libs/fieldcrypto.Keyring` bound to `push_device:<tenantID>:<deviceID>`) and HMAC-SHA256 `BlindIndex` on push endpoints, immutable DPDP/GDPR consent receipt recording (`go-app-kit/consent.NewReceipt`), and transactional `go-app-kit/outbox` event enqueueing + `NewPGOutboxRelay` worker wiring.
+  - Added optional `DATABASE_URL`, `PUSH_ENCRYPTION_KEY`, and `PUSH_AUTO_MIGRATE` startup wiring in `cmd/sdui-bff/main.go` with automatic graceful fallback to the zero-config in-memory store when `DATABASE_URL` is unset.
+- **Direct APNs HTTP/2 `.p8` Delivery & Multi-Platform E2E Staging Suite**:
+  - Upgraded `github.com/abeta-dev/go-app-kit` `v0.11.0` → **`v0.12.0`** and wired direct Apple APNs HTTP/2 `.p8` delivery (`APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_BUNDLE_ID`, `APNS_PRIVATE_KEY_PEM`, `APNS_SANDBOX`, `PushConfigResponse.APNSEnabled`, and `apns_ios` transport support).
+  - Added full-stack mock-relay E2E test suite (`internal/handler/push_e2e_test.go`) exercising RFC 8291/8292 encrypted Web Push, FCM HTTP v1, direct APNs `.p8`, `410 Gone` dead-token auto-pruning, live SSE `/api/v1/notifications/stream`, read-state sync, and logout revocation, paired with [docs/push-staging-and-device-qa.md](docs/push-staging-and-device-qa.md).
+
+### Changed
+- Synchronized `v0.7.0` and `github.com/abeta-dev/go-app-kit@v0.12.0` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/verticals-guide.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `.github/copilot-instructions.md`, `.github/instructions/docs.instructions.md`, `.github/agents/docs-sync.agent.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`, `.github/workflows/release.yml`, `scripts/extract_release_notes.py`, `internal/handler/openapi.go`, `internal/handler/handler_test.go`, and `llms_embed_test.go`.
+
 ## [0.6.0] - 2026-12-16
 
 ### Added
