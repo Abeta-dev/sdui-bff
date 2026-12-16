@@ -24,7 +24,7 @@ flowchart LR
 | :--- | :--- |
 | Typed wire contracts (`29` Wire Atoms / `31` Compose UI Atoms / `36` `ComposedNodeKind`s, `23` SnippetTypes, `18` ActionTypes, `7` ambient `MotionLoopEffect`s, Express `molecules`, `EnsureComponentIDs`, shared `analytics` DTOs), Compose renderers, offline cache, haptic & platform bridges | `Abeta-dev/kmp` (`github.com/abeta-dev/kmp/bff@v0.11.3`) |
 | Dynamic CMS authoring, multi-tenant targeting rules, UTC schedule windows, slotting, immutable snapshots, rollback, Visual Layout Studio (`/studio`) | `Abeta-dev/layout-engine` |
-| Stateful domain catalogs, search & category filtering, cart/order/booking/swipe/RFQ/transfer/card-control state transitions, `follow_up_actions` orchestration, deterministic `EnsureComponentIDs`, batched analytics ingestion (`POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary`), and optional Layout Engine composition | `Abeta-dev/sdui-bff` (`v0.5.2`) |
+| Stateful domain catalogs, search & category filtering, cart/order/booking/swipe/RFQ/transfer/card-control state transitions, `follow_up_actions` orchestration, deterministic `EnsureComponentIDs`, batched analytics ingestion (`POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary`), multi-platform Web Push/FCM + durable Notification Inbox & SSE stream (`/api/v1/push/*`, `/api/v1/notifications/*`, `/api/v1/notifications/stream` via `github.com/abeta-dev/go-app-kit@v0.11.0`), and optional Layout Engine composition | `Abeta-dev/sdui-bff` (`v0.6.0`) |
 
 ---
 
@@ -41,6 +41,7 @@ sdui-bff/
 │   ├── handler/                # Gin router, vertical & analytics endpoints, OpenAPI 3.1 (/openapi.json, /docs), Brotli/Gzip, ETag, health
 │   ├── infra/
 │   │   ├── analyticsstore/     # Thread-safe in-memory AnalyticsStore (dimension counters + 100-event ring buffer)
+│   │   ├── pushstore/          # Thread-safe PushInboxStore + go-app-kit WebPush/FCM DeliveryEngine + go-libs/sse.Hub SSEBroadcaster
 │   │   └── layoutclient/       # Optional HTTP client for Abeta-dev/layout-engine implementing domain.LayoutEngineClient
 │   └── verticals/              # 7 OCP VerticalModule implementations (fresh, bites, pulse, mart, spark, trade, pay)
 ├── scripts/                    # check_brand_hygiene.sh, verify_all.sh

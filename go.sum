@@ -1,3 +1,5 @@
+github.com/abeta-dev/go-app-kit v0.11.0 h1:mgztcKRn5e76DE6Eikv0wFsNCmSmneqdOR4F21EZ84U=
+github.com/abeta-dev/go-app-kit v0.11.0/go.mod h1:haCUFCFEtEuRcV0ZAPWp0Bius4swO47ap+3MPWxEkKE=
 github.com/abeta-dev/go-libs v0.10.0 h1:hGLoDD5NF7LLQohV+uY3grcdUN2LZcnGOKO5+oswv50=
 github.com/abeta-dev/go-libs v0.10.0/go.mod h1:bSSxLQ78dJTwGT34ltIWvWL9aDxjraAze3GEdjofE9U=
 github.com/abeta-dev/kmp/bff v0.11.3 h1:xkSZ4t2vWO0U9aPtHEPPdu6gPU3wF1UZW1qIim1CQQ4=

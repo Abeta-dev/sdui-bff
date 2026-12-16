@@ -16,7 +16,8 @@ owned_paths:
 allowed_dependencies:
   - "cmd/sdui-bff -> internal/handler -> internal/usecase -> internal/domain <- internal/infra & internal/verticals/*"
   - "github.com/abeta-dev/kmp/bff@v0.11.3 (pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming} — 23 canonical SnippetTypes, 36 ComposedNodeKinds, 18 ActionTypes)"
-  - "github.com/abeta-dev/go-libs@v0.10.0 (ginmw, apperror, health, logger, env, shutdown)"
+  - "github.com/abeta-dev/go-libs@v0.10.0 (ginmw, sse, apperror, health, logger, env, shutdown)"
+  - "github.com/abeta-dev/go-app-kit@v0.11.0 (notifications WebPush/FCM/PushDispatcher, consent)"
   - "github.com/gin-gonic/gin, github.com/andybalholm/brotli"
 forbidden_dependencies:
   - "internal/domain importing gin, net/http, internal/handler, internal/infra, internal/usecase, or internal/verticals (enforced by internal/domain/arch_test.go)"
@@ -32,7 +33,7 @@ verification_command: "./scripts/verify_all.sh"
 ## Ownership Scope
 - **Repository**: `github.com/abeta-dev/sdui-bff` (`Abeta-dev/sdui-bff`, Apache-2.0)
 - **Core Responsibilities**:
-  - Go `1.26.0` Clean Architecture Domain BFF (`v0.5.2`) powering all **7 stateful Super-App verticals**:
+  - Go `1.26.0` Clean Architecture Domain BFF (`v0.6.0`) powering all **7 stateful Super-App verticals** plus multi-platform Push Notifications & durable Notification Inbox/SSE:
     1. **Abeta Fresh** (`abeta-fresh` — 8-Min Quick-Commerce Grocery with sticky search, hero `MediaPagerAtom`, & Express `molecules`)
     2. **Abeta Bites** (`abeta-bites` — Food Delivery & Dining)
     3. **Abeta Pulse** (`abeta-pulse` — Live Events, Movies & Experiences)

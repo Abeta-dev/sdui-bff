@@ -19,6 +19,7 @@ import (
 	"github.com/abeta-dev/sdui-bff/internal/handler"
 	"github.com/abeta-dev/sdui-bff/internal/infra/analyticsstore"
 	"github.com/abeta-dev/sdui-bff/internal/infra/layoutclient"
+	"github.com/abeta-dev/sdui-bff/internal/infra/pushstore"
 	"github.com/abeta-dev/sdui-bff/internal/usecase"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/bites"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/fresh"
@@ -38,18 +39,24 @@ var (
 )
 
 type appConfig struct {
-	Port            string
-	Addr            string
-	GinMode         string
-	LogLevel        string
-	LayoutEngineURL string
-	JWTSecret       string
-	RateLimitRPS    float64
-	AllowedOrigins  []string
-	ReadTimeout     time.Duration
-	WriteTimeout    time.Duration
-	IdleTimeout     time.Duration
-	ShutdownTimeout time.Duration
+	Port             string
+	Addr             string
+	GinMode          string
+	LogLevel         string
+	LayoutEngineURL  string
+	JWTSecret        string
+	RateLimitRPS     float64
+	AllowedOrigins   []string
+	ReadTimeout      time.Duration
+	WriteTimeout     time.Duration
+	IdleTimeout      time.Duration
+	ShutdownTimeout  time.Duration
+	VAPIDSubject     string
+	VAPIDPublicKey   string
+	VAPIDPrivateKey  string
+	FCMProjectID     string
+	FCMClientEmail   string
+	FCMPrivateKeyPEM string
 }
 
 func loadConfig() appConfig {
@@ -82,18 +89,24 @@ func loadConfig() appConfig {
 	}
 
 	return appConfig{
-		Port:            port,
-		Addr:            addr,
-		GinMode:         env.String("GIN_MODE", gin.ReleaseMode),
-		LogLevel:        strings.ToLower(strings.TrimSpace(env.String("LOG_LEVEL", "info"))),
-		LayoutEngineURL: strings.TrimSpace(env.String("LAYOUT_ENGINE_URL", "")),
-		JWTSecret:       strings.TrimSpace(env.String("JWT_SECRET", "")),
-		RateLimitRPS:    rateLimitRPS,
-		AllowedOrigins:  origins,
-		ReadTimeout:     env.Duration("HTTP_READ_TIMEOUT", 10*time.Second),
-		WriteTimeout:    env.Duration("HTTP_WRITE_TIMEOUT", 15*time.Second),
-		IdleTimeout:     env.Duration("HTTP_IDLE_TIMEOUT", 60*time.Second),
-		ShutdownTimeout: env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		Port:             port,
+		Addr:             addr,
+		GinMode:          env.String("GIN_MODE", gin.ReleaseMode),
+		LogLevel:         strings.ToLower(strings.TrimSpace(env.String("LOG_LEVEL", "info"))),
+		LayoutEngineURL:  strings.TrimSpace(env.String("LAYOUT_ENGINE_URL", "")),
+		JWTSecret:        strings.TrimSpace(env.String("JWT_SECRET", "")),
+		RateLimitRPS:     rateLimitRPS,
+		AllowedOrigins:   origins,
+		ReadTimeout:      env.Duration("HTTP_READ_TIMEOUT", 10*time.Second),
+		WriteTimeout:     env.Duration("HTTP_WRITE_TIMEOUT", 15*time.Second),
+		IdleTimeout:      env.Duration("HTTP_IDLE_TIMEOUT", 60*time.Second),
+		ShutdownTimeout:  env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		VAPIDSubject:     strings.TrimSpace(env.String("PUSH_VAPID_SUBJECT", "")),
+		VAPIDPublicKey:   strings.TrimSpace(env.String("PUSH_VAPID_PUBLIC_KEY", "")),
+		VAPIDPrivateKey:  strings.TrimSpace(env.String("PUSH_VAPID_PRIVATE_KEY", "")),
+		FCMProjectID:     strings.TrimSpace(env.String("FCM_PROJECT_ID", "")),
+		FCMClientEmail:   strings.TrimSpace(env.String("FCM_CLIENT_EMAIL", "")),
+		FCMPrivateKeyPEM: strings.TrimSpace(env.String("FCM_PRIVATE_KEY_PEM", "")),
 	}
 }
 
@@ -145,22 +158,39 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 	analyticsStore := analyticsstore.NewInMemoryStore(0)
 	analyticsSvc := usecase.NewAnalyticsService(analyticsStore)
 
+	pStore := pushstore.NewStore(0)
+	sseBroadcaster := pushstore.NewSSEBroadcaster()
+	deliveryEngine, err := pushstore.NewDeliveryEngine(pStore.DeviceStore(), pushstore.EngineConfig{
+		VAPIDSubject:     cfg.VAPIDSubject,
+		VAPIDPublicKey:   cfg.VAPIDPublicKey,
+		VAPIDPrivateKey:  cfg.VAPIDPrivateKey,
+		FCMProjectID:     cfg.FCMProjectID,
+		FCMClientEmail:   cfg.FCMClientEmail,
+		FCMPrivateKeyPEM: cfg.FCMPrivateKeyPEM,
+	})
+	if err != nil {
+		log.Warn("push delivery engine initialized in inbox-only mode", slog.Any("error", err))
+	}
+	pushSvc := usecase.NewPushService(pStore, deliveryEngine, sseBroadcaster)
+
 	router := handler.NewRouter(handler.Dependencies{
-		Composer:       composer,
-		Actions:        actionExec,
-		Analytics:      analyticsSvc,
-		LayoutClient:   layoutClient,
-		Fresh:          freshMod,
-		Bites:          bitesMod,
-		Pulse:          pulseMod,
-		Mart:           martMod,
-		Spark:          sparkMod,
-		Trade:          tradeMod,
-		Pay:            payMod,
-		JWTSecret:      cfg.JWTSecret,
-		RateLimitRPS:   cfg.RateLimitRPS,
-		Logger:         log,
-		AllowedOrigins: cfg.AllowedOrigins,
+		Composer:        composer,
+		Actions:         actionExec,
+		Analytics:       analyticsSvc,
+		Push:            pushSvc,
+		NotificationHub: sseBroadcaster.Hub(),
+		LayoutClient:    layoutClient,
+		Fresh:           freshMod,
+		Bites:           bitesMod,
+		Pulse:           pulseMod,
+		Mart:            martMod,
+		Spark:           sparkMod,
+		Trade:           tradeMod,
+		Pay:             payMod,
+		JWTSecret:       cfg.JWTSecret,
+		RateLimitRPS:    cfg.RateLimitRPS,
+		Logger:          log,
+		AllowedOrigins:  cfg.AllowedOrigins,
 	})
 
 	protocols := new(http.Protocols)
@@ -168,7 +198,7 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 	protocols.SetUnencryptedHTTP2(true)
 	protocols.SetHTTP2(true)
 
-	return &http.Server{
+	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           router,
 		Protocols:         protocols,
@@ -177,6 +207,8 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 	}
+	srv.RegisterOnShutdown(sseBroadcaster.Hub().CloseAll)
+	return srv
 }
 
 func run() error {

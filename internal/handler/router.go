@@ -13,6 +13,7 @@ import (
 	"github.com/abeta-dev/go-libs/ginmw"
 	"github.com/abeta-dev/go-libs/logger"
 	"github.com/abeta-dev/go-libs/ratelimit"
+	"github.com/abeta-dev/go-libs/sse"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/analytics"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/bites"
@@ -30,21 +31,23 @@ const serviceName = "abeta-sdui-bff"
 // Dependencies bundles all usecase ports, vertical mutation handlers, and security options
 // required to assemble the Abeta SDUI Domain BFF HTTP router.
 type Dependencies struct {
-	Composer       domain.ScreenComposer
-	Actions        domain.ActionExecutor
-	Analytics      domain.AnalyticsService
-	LayoutClient   domain.LayoutEngineClient
-	Fresh          *fresh.Module
-	Bites          *bites.Module
-	Pulse          *pulse.Module
-	Mart           *mart.Module
-	Spark          *spark.Module
-	Trade          *trade.Module
-	Pay            *pay.Module
-	JWTSecret      string
-	RateLimitRPS   float64
-	Logger         *slog.Logger
-	AllowedOrigins []string
+	Composer        domain.ScreenComposer
+	Actions         domain.ActionExecutor
+	Analytics       domain.AnalyticsService
+	Push            domain.PushService
+	NotificationHub *sse.Hub
+	LayoutClient    domain.LayoutEngineClient
+	Fresh           *fresh.Module
+	Bites           *bites.Module
+	Pulse           *pulse.Module
+	Mart            *mart.Module
+	Spark           *spark.Module
+	Trade           *trade.Module
+	Pay             *pay.Module
+	JWTSecret       string
+	RateLimitRPS    float64
+	Logger          *slog.Logger
+	AllowedOrigins  []string
 }
 
 type bffHandler struct {
@@ -104,6 +107,20 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	v1.POST("/actions/execute", h.executeAction)
 	v1.POST("/analytics/events", h.ingestAnalyticsEvents)
 	v1.GET("/analytics/summary", h.getAnalyticsSummary)
+
+	// Multi-platform Push Notifications & Durable Notification Inbox + SSE Stream
+	v1.GET("/push/config", etag, h.getPushConfig)
+	v1.GET("/push/devices", h.listPushDevices)
+	v1.PUT("/push/devices", h.registerPushDevice)
+	v1.DELETE("/push/devices/:deviceId", h.revokePushDevice)
+	v1.GET("/push/preferences", h.getPushPreferences)
+	v1.PATCH("/push/preferences", h.updatePushPreferences)
+	v1.POST("/push/receipts", h.recordPushReceipt)
+	v1.POST("/push/test", h.sendTestPush)
+	v1.GET("/notifications", h.listNotifications)
+	v1.POST("/notifications/read", h.markNotificationsRead)
+	v1.GET("/notifications/stream", h.streamNotifications)
+
 	v1.POST("/orders/express", h.placeFreshExpressOrder)
 	v1.POST("/fresh/orders/express", h.placeFreshExpressOrder)
 	v1.POST("/bites/orders", h.placeFoodOrder)

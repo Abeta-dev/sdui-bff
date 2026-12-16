@@ -53,7 +53,7 @@ def build_footer(ver: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Extract GitHub Release notes from CHANGELOG.md.")
-    parser.add_argument("--tag", required=True, help="Release tag (e.g., v0.5.2)")
+    parser.add_argument("--tag", required=True, help="Release tag (e.g., v0.6.0)")
     parser.add_argument("--out", required=True, help="Output markdown path")
     args = parser.parse_args()
 
