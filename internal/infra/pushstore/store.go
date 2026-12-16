@@ -331,11 +331,24 @@ func (s *Store) ListInbox(ctx context.Context, tenantID, userID string, unreadOn
 	all := s.inbox[userKey(tenantID, userID)]
 	unreadCount := countUnread(all)
 
-	if limit <= 0 || limit > s.maxInboxPerUser {
+	if limit <= 0 {
 		limit = 50
 	}
+	if limit > DefaultMaxInboxPerUser {
+		limit = DefaultMaxInboxPerUser
+	}
+	if limit > s.maxInboxPerUser {
+		limit = s.maxInboxPerUser
+	}
 
-	items := make([]domain.NotificationInboxItem, 0, min(len(all), limit))
+	capHint := len(all)
+	if capHint > limit {
+		capHint = limit
+	}
+	if capHint > DefaultMaxInboxPerUser {
+		capHint = DefaultMaxInboxPerUser
+	}
+	items := make([]domain.NotificationInboxItem, 0, capHint)
 	for _, it := range all {
 		if unreadOnly && it.Read {
 			continue

@@ -149,6 +149,9 @@ func (h *bffHandler) listNotifications(c *gin.Context) {
 	limit := 50
 	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
 		if parsed, err := strconv.Atoi(rawLimit); err == nil && parsed > 0 {
+			if parsed > pushstore.DefaultMaxInboxPerUser {
+				parsed = pushstore.DefaultMaxInboxPerUser
+			}
 			limit = parsed
 		}
 	}
