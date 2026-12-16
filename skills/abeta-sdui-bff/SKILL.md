@@ -1,6 +1,6 @@
 ---
 name: abeta-sdui-bff
-description: Develop, test, and operate the Abeta Multi-Vertical SDUI Domain BFF (github.com/abeta-dev/sdui-bff v0.5.2, Go 1.26.0 Clean Architecture) powering 7 stateful vertical apps (Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, Abeta Pay) over github.com/abeta-dev/kmp/bff@v0.11.3 and github.com/abeta-dev/go-libs@v0.10.0 with optional Abeta-dev/layout-engine hydration.
+description: Develop, test, and operate the Abeta Multi-Vertical SDUI Domain BFF (github.com/abeta-dev/sdui-bff v0.6.0, Go 1.26.0 Clean Architecture) powering 7 stateful vertical apps (Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, Abeta Pay) plus multi-platform Push Notifications & durable Notification Inbox/SSE over github.com/abeta-dev/kmp/bff@v0.11.3, github.com/abeta-dev/go-app-kit@v0.11.0, and github.com/abeta-dev/go-libs@v0.10.0 with optional Abeta-dev/layout-engine hydration.
 ---
 
 # Abeta SDUI Domain BFF (`abeta-dev/sdui-bff`)

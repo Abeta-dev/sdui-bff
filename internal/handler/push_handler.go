@@ -1,0 +1,314 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/abeta-dev/go-libs/ginmw"
+	"github.com/abeta-dev/go-libs/sse"
+	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/infra/pushstore"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+const (
+	defaultPushTenantID = "abeta-default"
+	defaultPushUserID   = "demo-user"
+)
+
+func resolvePushIdentity(c *gin.Context) (tenantID, userID string) {
+	// When JWT AuthMiddleware is active, bind identity strictly to signed token claims to prevent IDOR.
+	if claims := ginmw.GetClaims(c); claims != nil {
+		if claims.TenantID != uuid.Nil {
+			tenantID = claims.TenantID.String()
+		}
+		if sub := strings.TrimSpace(claims.Subject); sub != "" {
+			userID = sub
+		} else if claims.UserID != uuid.Nil {
+			userID = claims.UserID.String()
+		}
+	}
+
+	if tenantID == "" {
+		tenantID = strings.TrimSpace(c.GetHeader("X-Tenant-ID"))
+	}
+	if tenantID == "" {
+		tenantID = defaultPushTenantID
+	}
+
+	if userID == "" {
+		userID = strings.TrimSpace(c.GetHeader("X-User-ID"))
+	}
+	if userID == "" {
+		userID = defaultPushUserID
+	}
+
+	return tenantID, userID
+}
+
+func (h *bffHandler) getPushConfig(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	ginmw.RespondSuccess(c, h.deps.Push.Config())
+}
+
+func (h *bffHandler) listPushDevices(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	devices, err := h.deps.Push.ListDevices(c.Request.Context(), tenantID, userID)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, gin.H{"devices": devices})
+}
+
+func (h *bffHandler) registerPushDevice(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	var req domain.RegisterPushDeviceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid push device payload", err.Error())
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	rec, err := h.deps.Push.RegisterDevice(c.Request.Context(), tenantID, userID, req)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, rec)
+}
+
+func (h *bffHandler) revokePushDevice(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	deviceID := c.Param("deviceId")
+	if err := h.deps.Push.RevokeDevice(c.Request.Context(), tenantID, userID, deviceID); err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, gin.H{"revoked": true, "device_id": deviceID})
+}
+
+func (h *bffHandler) getPushPreferences(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	prefs, err := h.deps.Push.GetPreferences(c.Request.Context(), tenantID, userID)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, prefs)
+}
+
+func (h *bffHandler) updatePushPreferences(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	var req domain.UpdatePushPreferencesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid push preferences payload", err.Error())
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	prefs, err := h.deps.Push.UpdatePreferences(c.Request.Context(), tenantID, userID, req)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, prefs)
+}
+
+func (h *bffHandler) listNotifications(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	unreadOnly := strings.EqualFold(strings.TrimSpace(c.Query("unread_only")), "true")
+	limit := 50
+	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
+		if parsed, err := strconv.Atoi(rawLimit); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	inbox, err := h.deps.Push.ListInbox(c.Request.Context(), tenantID, userID, unreadOnly, limit)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, inbox)
+}
+
+func (h *bffHandler) markNotificationsRead(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	var req domain.MarkNotificationsReadRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid mark-read payload", err.Error())
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	res, err := h.deps.Push.MarkRead(c.Request.Context(), tenantID, userID, req)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, res)
+}
+
+func (h *bffHandler) recordPushReceipt(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	var req domain.PushReceiptRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid push receipt payload", err.Error())
+		return
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	rec, err := h.deps.Push.RecordReceipt(c.Request.Context(), tenantID, userID, req)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, rec)
+}
+
+func (h *bffHandler) sendTestPush(c *gin.Context) {
+	if h.deps.Push == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	var req domain.SendNotificationRequest
+	if !bindOptionalJSON(c, &req, "invalid test push payload") {
+		return
+	}
+	if strings.TrimSpace(req.Title) == "" {
+		req.Title = "Abeta Test Notification"
+	}
+	if strings.TrimSpace(req.Body) == "" {
+		req.Body = "Push and live inbox delivery are connected."
+	}
+	if strings.TrimSpace(req.Category) == "" {
+		req.Category = "orders"
+	}
+	tenantID, userID := resolvePushIdentity(c)
+	summary, err := h.deps.Push.SendNotification(c.Request.Context(), tenantID, userID, req)
+	if err != nil {
+		respondDomainError(c, err)
+		return
+	}
+	ginmw.RespondSuccess(c, summary)
+}
+
+func (h *bffHandler) streamNotifications(c *gin.Context) {
+	if h.deps.Push == nil || h.deps.NotificationHub == nil {
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "notification stream unavailable")
+		return
+	}
+
+	tenantID, userID := resolvePushIdentity(c)
+	sub, err := h.deps.NotificationHub.Subscribe(pushstore.StreamKey(tenantID, userID))
+	if err != nil {
+		if errors.Is(err, sse.ErrTooManyStreams) {
+			ginmw.RespondError(c, http.StatusTooManyRequests, "TOO_MANY_STREAMS", "too many concurrent notification streams for user")
+			return
+		}
+		ginmw.RespondError(c, http.StatusServiceUnavailable, "STREAM_UNAVAILABLE", "notification stream hub unavailable")
+		return
+	}
+	defer h.deps.NotificationHub.Unsubscribe(sub)
+
+	// Clear per-request write deadline so long-lived SSE connections are not terminated by http.Server.WriteTimeout.
+	rc := http.NewResponseController(c.Writer)
+	_ = rc.SetWriteDeadline(time.Time{})
+
+	stream, err := sse.NewStream(
+		c.Writer,
+		c.Request,
+		sse.WithHeartbeat(25*time.Second),
+		sse.WithRetry(3*time.Second),
+	)
+	if err != nil {
+		ginmw.RespondError(c, http.StatusInternalServerError, "STREAMING_UNSUPPORTED", err.Error())
+		return
+	}
+	defer func() { _ = stream.Close() }()
+
+	// Replay missed notifications if the client reconnected with Last-Event-ID.
+	if lastID := stream.LastEventID(); lastID != "" {
+		if missed, listErr := h.deps.Push.ListInboxSince(c.Request.Context(), tenantID, userID, lastID); listErr == nil {
+			inboxSnapshot, _ := h.deps.Push.ListInbox(c.Request.Context(), tenantID, userID, false, 1)
+			for _, item := range missed {
+				raw, marshalErr := json.Marshal(struct {
+					Item        domain.NotificationInboxItem `json:"item"`
+					UnreadCount int                          `json:"unread_count"`
+				}{
+					Item:        item,
+					UnreadCount: inboxSnapshot.UnreadCount,
+				})
+				if marshalErr != nil {
+					continue
+				}
+				if sendErr := stream.Send(sse.Event{
+					ID:    item.EventID,
+					Event: "notification",
+					Data:  string(raw),
+				}); sendErr != nil {
+					return
+				}
+			}
+		}
+	}
+
+	// Emit an initial connected frame carrying current unread_count for immediate bell badge hydration.
+	if inbox, listErr := h.deps.Push.ListInbox(c.Request.Context(), tenantID, userID, false, 1); listErr == nil {
+		if sendErr := stream.SendJSON("connected", gin.H{
+			"tenant_id":    tenantID,
+			"user_id":      userID,
+			"unread_count": inbox.UnreadCount,
+		}); sendErr != nil {
+			return
+		}
+	}
+
+	for {
+		select {
+		case <-stream.Context().Done():
+			return
+		case <-sub.Done():
+			return
+		case ev, ok := <-sub.Events():
+			if !ok {
+				return
+			}
+			if sendErr := stream.Send(ev); sendErr != nil {
+				return
+			}
+		}
+	}
+}

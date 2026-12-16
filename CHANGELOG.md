@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.6.0] - 2026-12-16
+
+### Added
+- **Multi-Platform Push Notifications, Durable Notification Inbox & Live SSE Stream (`github.com/abeta-dev/go-app-kit@v0.11.0`, `github.com/abeta-dev/go-libs@v0.10.0`)**:
+  - Added pure Clean Architecture domain models & ports in `internal/domain/push.go` (`PushConfigResponse`, `RegisterPushDeviceRequest`, `PushDeviceRecord`, `PushPreferences`, `NotificationInboxItem`, `NotificationInboxList`, `PushReceiptRequest`, `SendNotificationRequest`, `PushInboxStore`, `PushDeliveryEngine`, `NotificationBroadcaster`, `PushService`) verified HTTP/Gin-free by `internal/domain/arch_test.go`.
+  - Added thread-safe `internal/infra/pushstore` integrating `github.com/abeta-dev/go-app-kit@v0.11.0` (`notifications.WebPushSender`, `notifications.FCMSender`, `notifications.NewServiceAccountTokenProvider`, `notifications.MemoryPushDeviceStore`, `notifications.PushDispatcher`, `consent.NewReceipt`) with automatic ephemeral dev VAPID key generation for zero-config standalone mode, `go-libs/urlguard` SSRF endpoint validation, open-redirect `ValidateClickPath` enforcement, automatic HTTP `404`/`410`/FCM `UNREGISTERED` dead-token pruning, and sharded `go-libs/sse.Hub` live event broadcasting (`SSEBroadcaster`).
+  - Added 11 REST & SSE endpoints in `internal/handler/push_handler.go` (wrapped in `ginmw.Envelope`, JWT-claim-bound identity preventing IDOR, and OpenAPI 3.1 schema `1.5.0`): `GET /api/v1/push/config`, `GET /api/v1/push/devices`, `PUT /api/v1/push/devices`, `DELETE /api/v1/push/devices/:deviceId`, `GET/PATCH /api/v1/push/preferences`, `POST /api/v1/push/receipts`, `POST /api/v1/push/test`, `GET /api/v1/notifications`, `POST /api/v1/notifications/read`, and `GET /api/v1/notifications/stream` (SSE with `Last-Event-ID` catch-up replay, heartbeat keepalives, per-request write-deadline removal, and graceful `srv.RegisterOnShutdown` hub teardown).
+
+### Changed
+- Synchronized `v0.6.0` and `github.com/abeta-dev/go-app-kit@v0.11.0` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/verticals-guide.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `.github/copilot-instructions.md`, `.github/instructions/docs.instructions.md`, `.github/agents/docs-sync.agent.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`, `.github/workflows/release.yml`, `scripts/extract_release_notes.py`, `internal/handler/openapi.go`, `internal/handler/handler_test.go`, and `llms_embed_test.go`.
+
 ## [0.5.2] - 2026-12-14
 
 ### Changed & Security

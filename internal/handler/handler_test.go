@@ -19,6 +19,7 @@ import (
 	"github.com/abeta-dev/sdui-bff/internal/handler"
 	"github.com/abeta-dev/sdui-bff/internal/infra/analyticsstore"
 	"github.com/abeta-dev/sdui-bff/internal/infra/layoutclient"
+	"github.com/abeta-dev/sdui-bff/internal/infra/pushstore"
 	"github.com/abeta-dev/sdui-bff/internal/usecase"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/bites"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/fresh"
@@ -47,21 +48,27 @@ func newTestRouter(layoutURL string, jwtSecret string, rateLimitRPS float64) (*g
 
 	lc := layoutclient.NewClient(layoutURL, nil)
 	analyticsSvc := usecase.NewAnalyticsService(analyticsstore.NewInMemoryStore(0))
+	pStore := pushstore.NewStore(0)
+	sseHub := pushstore.NewSSEBroadcaster()
+	deliveryEngine, _ := pushstore.NewDeliveryEngine(pStore.DeviceStore(), pushstore.EngineConfig{})
+	pushSvc := usecase.NewPushService(pStore, deliveryEngine, sseHub)
 	deps := handler.Dependencies{
-		Composer:     usecase.NewScreenComposer(lc, f, b, p, m, s, tr, py),
-		Actions:      usecase.NewActionExecutor(),
-		Analytics:    analyticsSvc,
-		LayoutClient: lc,
-		Fresh:        f,
-		Bites:        b,
-		Pulse:        p,
-		Mart:         m,
-		Spark:        s,
-		Trade:        tr,
-		Pay:          py,
-		JWTSecret:    jwtSecret,
-		RateLimitRPS: rateLimitRPS,
-		Logger:       slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Composer:        usecase.NewScreenComposer(lc, f, b, p, m, s, tr, py),
+		Actions:         usecase.NewActionExecutor(),
+		Analytics:       analyticsSvc,
+		Push:            pushSvc,
+		NotificationHub: sseHub.Hub(),
+		LayoutClient:    lc,
+		Fresh:           f,
+		Bites:           b,
+		Pulse:           p,
+		Mart:            m,
+		Spark:           s,
+		Trade:           tr,
+		Pay:             py,
+		JWTSecret:       jwtSecret,
+		RateLimitRPS:    rateLimitRPS,
+		Logger:          slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	}
 	return handler.NewRouter(deps), deps
 }
@@ -132,9 +139,10 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 		}
 		rawSpec := wSpec.Body.String()
 		for _, token := range []string{
-			"(v0.5.2)",
+			"(v0.6.0)",
 			"github.com/abeta-dev/kmp/bff@v0.11.3",
 			"go-libs@v0.10.0",
+			"go-app-kit@v0.11.0",
 			"29 Wire Atoms",
 			"31 Compose UI Atoms",
 			"36 ComposedNodeKinds",

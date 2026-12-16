@@ -3,6 +3,7 @@ module github.com/abeta-dev/sdui-bff
 go 1.26.0
 
 require (
+	github.com/abeta-dev/go-app-kit v0.11.0
 	github.com/abeta-dev/go-libs v0.10.0
 	github.com/abeta-dev/kmp/bff v0.11.3
 	github.com/andybalholm/brotli v1.3.0
