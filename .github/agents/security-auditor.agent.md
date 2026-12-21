@@ -14,7 +14,7 @@ You are a **read-only** application and supply-chain security auditor for `githu
 ## Audit Scope & Checklist
 
 ### 1. Go Application & Dependency Security
-- **Known Vulnerabilities**: Check `go.mod` dependencies (`github.com/abeta-dev/go-libs >= v0.10.0`, `github.com/abeta-dev/kmp/bff >= v0.11.3`, `golang.org/x/net >= v0.64.0` patching `GO-2026-7051`, `golang.org/x/crypto >= v0.60.0`) for outdated or vulnerable modules.
+- **Known Vulnerabilities**: Check `go.mod` dependencies (`github.com/abeta-dev/go-libs >= v0.17.0`, `github.com/abeta-dev/kmp/bff >= v0.11.3`, `golang.org/x/net >= v0.64.0` patching `GO-2026-7051`, `golang.org/x/crypto >= v0.60.0`) for outdated or vulnerable modules.
 - **Auth, Rate Limiting & Headers**: Audit optional HS256 JWT enforcement (`JWT_SECRET` via `ginmw.AuthMiddleware`), global rate limiting (`RATE_LIMIT_RPS`), `ginmw.SecurityHeaders`, `ginmw.LimitBodyDefault`, CORS handling, and `/docs` Content-Security-Policy headers.
 - **Input Validation & Memory Bounds**: Inspect all HTTP handlers (`internal/handler/router.go`), analytics batch limits (`1..200` events, 100-event ring buffer), vertical mutation validators, and `internal/infra/layoutclient` (`5s` timeout, `4 MiB` `io.LimitReader` cap, URL/header construction against SSRF or header injection).
 - **Compression & Cache Safety**: Audit `internal/handler/middleware.go` delegation to `kmp/bff/pkg/sdui/server` (pooled Brotli buffer cap, auth-safe `Cache-Control` downgrade, weak ETag handling).

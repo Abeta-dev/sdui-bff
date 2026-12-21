@@ -12,6 +12,7 @@ import (
 	"github.com/abeta-dev/go-app-kit/consent"
 	"github.com/abeta-dev/go-app-kit/notifications"
 	"github.com/abeta-dev/go-app-kit/outbox"
+	outboxpgstore "github.com/abeta-dev/go-app-kit/outbox/pgstore"
 	"github.com/abeta-dev/go-libs/fieldcrypto"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
 	"github.com/google/uuid"
@@ -24,27 +25,36 @@ var pushMigrationsSQL string
 // OutboxEventTypePushDispatch is the canonical transactional outbox event type for push fan-out.
 const OutboxEventTypePushDispatch = "push.dispatch.requested"
 
-// PGDB aliases go-app-kit/outbox.DBOperator (satisfied directly by *pgxpool.Pool and pgx.Tx).
-type PGDB = outbox.DBOperator
+// PGDB aliases go-app-kit/outbox/pgstore.DBOperator (satisfied directly by *pgxpool.Pool and pgx.Tx).
+type PGDB = outboxpgstore.DBOperator
+
+// PGOutboxStore abstracts transactional PostgreSQL outbox event insertion plus relay polling.
+type PGOutboxStore interface {
+	outbox.RelayStore
+	Insert(ctx context.Context, db PGDB, event outbox.Event) error
+}
 
 // PGStore is a PostgreSQL (pgx/v5) implementation of domain.PushInboxStore and
 // notifications.PushDeviceStore with HKDF+AES-256-GCM at-rest encryption (go-libs/fieldcrypto),
 // immutable DPDP/GDPR consent receipt recording (go-app-kit/consent), and transactional outbox
-// dispatch support (go-app-kit/outbox).
+// dispatch support (go-app-kit/outbox & go-app-kit/outbox/pgstore).
 type PGStore struct {
 	db          PGDB
 	keyring     *fieldcrypto.Keyring
-	outboxStore outbox.Store
+	outboxStore PGOutboxStore
 	nowFunc     func() time.Time
 }
 
-var _ domain.PushInboxStore = (*PGStore)(nil)
+var (
+	_ domain.PushInboxStore = (*PGStore)(nil)
+	_ PGOutboxStore         = (*outboxpgstore.Store)(nil)
+)
 
 // PGStoreOption customizes optional PGStore behavior.
 type PGStoreOption func(*PGStore)
 
-// WithPGOutboxStore enables transactional outbox event insertion via go-app-kit/outbox.Store.
-func WithPGOutboxStore(store outbox.Store) PGStoreOption {
+// WithPGOutboxStore enables transactional outbox event insertion via PGOutboxStore.
+func WithPGOutboxStore(store PGOutboxStore) PGStoreOption {
 	return func(s *PGStore) {
 		s.outboxStore = store
 	}
@@ -755,7 +765,7 @@ func (s *PGStore) EnqueueOutboxDispatch(ctx context.Context, tx PGDB, tenantID, 
 // NewPGOutboxRelay wires a go-app-kit/outbox.Relay worker that drains OutboxEventTypePushDispatch
 // events and dispatches them via DeliveryEngine respecting each user's live PushPreferences.
 func NewPGOutboxRelay(
-	outboxStore outbox.Store,
+	outboxStore outbox.RelayStore,
 	inboxStore domain.PushInboxStore,
 	engine domain.PushDeliveryEngine,
 	cfg outbox.RelayConfig,
@@ -778,7 +788,7 @@ func NewPGOutboxRelay(
 		_, err = engine.DispatchToUser(ctx, envelope.TenantID, envelope.UserID, prefs, envelope.Item)
 		return err
 	})
-	cfg.Store = outboxStore
+	cfg.RelayStore = outboxStore
 	cfg.Publisher = publisher
 	return outbox.NewRelay(cfg)
 }

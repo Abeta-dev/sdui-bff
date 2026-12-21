@@ -1,6 +1,6 @@
 # Multi-Platform Push Notifications — Staging & Physical Device QA Runbook
 
-This runbook documents production/staging environment configuration for `abeta-dev/sdui-bff` (`v0.7.0`+) backed by PostgreSQL (`pgx/v5`), `go-libs/fieldcrypto` at-rest encryption, `go-app-kit/notifications` (`v0.12.0`: W3C Web Push RFC 8291/8292 VAPID, FCM HTTP v1, direct APNs HTTP/2 `.p8`), and the physical-device pre-GA verification checklist.
+This runbook documents production/staging environment configuration for `abeta-dev/sdui-bff` (`v0.7.1`+) backed by PostgreSQL (`pgx/v5`), `go-libs/fieldcrypto` at-rest encryption, `go-app-kit/notifications` (`v0.12.0`: W3C Web Push RFC 8291/8292 VAPID, FCM HTTP v1, direct APNs HTTP/2 `.p8`), and the physical-device pre-GA verification checklist.
 
 ---
 

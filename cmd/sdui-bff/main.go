@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/abeta-dev/go-app-kit/notifications"
-	"github.com/abeta-dev/go-app-kit/outbox"
+	outboxpgstore "github.com/abeta-dev/go-app-kit/outbox/pgstore"
 	"github.com/abeta-dev/go-libs/env"
 	"github.com/abeta-dev/go-libs/fieldcrypto"
 	"github.com/abeta-dev/go-libs/logger"
@@ -196,22 +196,27 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 				pool.Close()
 				log.Warn("push fieldcrypto keyring init failed; falling back to in-memory push store", slog.Any("error", krErr))
 			} else {
-				pgOutbox := outbox.NewPGStore(pool)
-				pgPushStore, pgErr := pushstore.NewPGStore(pool, keyring, pushstore.WithPGOutboxStore(pgOutbox))
-				if pgErr != nil {
+				pgOutbox, obErr := outboxpgstore.NewStore(pool)
+				if obErr != nil {
 					pool.Close()
-					log.Warn("postgres push store init failed; falling back to in-memory push store", slog.Any("error", pgErr))
+					log.Warn("postgres outbox store init failed; falling back to in-memory push store", slog.Any("error", obErr))
 				} else {
-					if cfg.PushAutoMigrate {
-						migCtx, migCancel := context.WithTimeout(context.Background(), 15*time.Second)
-						if migErr := pgPushStore.ApplyMigrations(migCtx); migErr != nil {
-							log.Warn("postgres push auto-migration failed", slog.Any("error", migErr))
+					pgPushStore, pgErr := pushstore.NewPGStore(pool, keyring, pushstore.WithPGOutboxStore(pgOutbox))
+					if pgErr != nil {
+						pool.Close()
+						log.Warn("postgres push store init failed; falling back to in-memory push store", slog.Any("error", pgErr))
+					} else {
+						if cfg.PushAutoMigrate {
+							migCtx, migCancel := context.WithTimeout(context.Background(), 15*time.Second)
+							if migErr := pgPushStore.ApplyMigrations(migCtx); migErr != nil {
+								log.Warn("postgres push auto-migration failed", slog.Any("error", migErr))
+							}
+							migCancel()
 						}
-						migCancel()
+						pgPool = pool
+						pushInboxStore = pgPushStore
+						pushDeviceStore = pgPushStore.DeviceStore()
 					}
-					pgPool = pool
-					pushInboxStore = pgPushStore
-					pushDeviceStore = pgPushStore.DeviceStore()
 				}
 			}
 		}

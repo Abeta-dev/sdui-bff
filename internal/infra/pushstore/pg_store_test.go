@@ -106,7 +106,7 @@ type mockOutboxStore struct {
 	published []uuid.UUID
 }
 
-func (s *mockOutboxStore) Insert(_ context.Context, _ outbox.DBOperator, event outbox.Event) error {
+func (s *mockOutboxStore) Insert(_ context.Context, _ PGDB, event outbox.Event) error {
 	s.inserted = append(s.inserted, event)
 	return nil
 }
@@ -188,12 +188,12 @@ func TestPGStore_EncryptionConsentMigrationsAndCRUD(t *testing.T) {
 					uuid.NewString(), "t1", "u1", "dev-web-1",
 					domain.PushTransportWebVAPID, domain.PushPlatformWebDesktop,
 					capturedEndpointEnc, capturedP256Enc, capturedAuthEnc, capturedTokenEnc,
-					"en-IN", "Asia/Kolkata", "0.7.0", 0, now, now, now,
+					"en-IN", "Asia/Kolkata", "0.7.1", 0, now, now, now,
 				}}}, nil
 			case strings.Contains(sql, "FROM push_devices"):
 				return &fakeRows{rows: [][]any{{
 					"dev-web-1", "t1", "u1", domain.PushPlatformWebDesktop, domain.PushTransportWebVAPID,
-					"en-IN", "Asia/Kolkata", "0.7.0", now, now, now,
+					"en-IN", "Asia/Kolkata", "0.7.1", now, now, now,
 				}}}, nil
 			case strings.Contains(sql, "FROM notification_inbox"):
 				var nilTime *time.Time

@@ -21,7 +21,7 @@ You are a **read-only** senior Go and Server-Driven UI (SDUI) reviewer for `gith
    - Flag any import of `gin`, `net/http`, `internal/handler`, `internal/infra`, `internal/usecase`, or `internal/verticals` inside `internal/domain`.
 2. **Open/Closed (`OCP`) `VerticalModule` Pattern**:
    - Ensure vertical logic lives in `internal/verticals/<vertical>/` implementing `domain.VerticalModule` rather than `switch screenID` blocks in core usecases or handlers.
-3. **1:1 `kmp/bff@v0.11.3` & `go-libs@v0.10.0` Wire Parity**:
+3. **1:1 `kmp/bff@v0.11.3` & `go-libs@v0.17.0` Wire Parity**:
    - Confirm screens reuse `github.com/abeta-dev/kmp/bff/pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming}` (23 canonical SnippetTypes, 29 Wire / 31 UI Atoms, 36 ComposedNodeKinds, 18 ActionTypes).
    - Verify `snippets.EnsureComponentIDs(&page)` runs for every composed page.
    - Reject any non-string values inside `TrackingContract.properties` (`map[string]string` only for KMP `kotlinx.serialization`).

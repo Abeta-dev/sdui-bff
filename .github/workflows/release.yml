@@ -9,7 +9,7 @@ on:
       tag:
         description: "Optional version label for manual dry-run verification"
         required: false
-        default: "v0.7.0-rc.1"
+        default: "v0.7.1-rc.1"
 
 permissions:
   contents: read

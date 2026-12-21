@@ -16,8 +16,8 @@ owned_paths:
 allowed_dependencies:
   - "cmd/sdui-bff -> internal/handler -> internal/usecase -> internal/domain <- internal/infra & internal/verticals/*"
   - "github.com/abeta-dev/kmp/bff@v0.11.3 (pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming} — 23 canonical SnippetTypes, 36 ComposedNodeKinds, 18 ActionTypes)"
-  - "github.com/abeta-dev/go-libs@v0.10.0 (ginmw, sse, apperror, health, logger, env, shutdown)"
-  - "github.com/abeta-dev/go-app-kit@v0.12.0 (notifications WebPush/FCM/PushDispatcher, consent)"
+  - "github.com/abeta-dev/go-libs@v0.17.0 (ginmw, sse, apperror, health, logger, env, shutdown)"
+  - "github.com/abeta-dev/go-app-kit@v0.18.0 (notifications WebPush/FCM/PushDispatcher, consent)"
   - "github.com/gin-gonic/gin, github.com/andybalholm/brotli"
 forbidden_dependencies:
   - "internal/domain importing gin, net/http, internal/handler, internal/infra, internal/usecase, or internal/verticals (enforced by internal/domain/arch_test.go)"
@@ -33,7 +33,7 @@ verification_command: "./scripts/verify_all.sh"
 ## Ownership Scope
 - **Repository**: `github.com/abeta-dev/sdui-bff` (`Abeta-dev/sdui-bff`, Apache-2.0)
 - **Core Responsibilities**:
-  - Go `1.26.0` Clean Architecture Domain BFF (`v0.7.0`) powering all **7 stateful Super-App verticals** plus multi-platform Push Notifications & durable Notification Inbox/SSE:
+  - Go `1.26.0` Clean Architecture Domain BFF (`v0.7.1`) powering all **7 stateful Super-App verticals** plus multi-platform Push Notifications & durable Notification Inbox/SSE:
     1. **Abeta Fresh** (`abeta-fresh` — 8-Min Quick-Commerce Grocery with sticky search, hero `MediaPagerAtom`, & Express `molecules`)
     2. **Abeta Bites** (`abeta-bites` — Food Delivery & Dining)
     3. **Abeta Pulse** (`abeta-pulse` — Live Events, Movies & Experiences)
@@ -43,7 +43,7 @@ verification_command: "./scripts/verify_all.sh"
     7. **Abeta Pay** (`abeta-pay` — Zero-Fee P2P Wallet, Smart Metal Cards & Instant Settlement)
   - Open/Closed (`OCP`) `domain.VerticalModule` architecture, deterministic `snippets.EnsureComponentIDs`, batched analytics (`POST /api/v1/analytics/events`, `GET /api/v1/analytics/summary`), search/filter rendering, mutex-protected vertical & analytics stores, and `follow_up_actions` orchestration.
   - Dual-mode integration with `Abeta-dev/layout-engine` via `internal/infra/layoutclient` with seamless zero-dependency standalone fallback.
-  - 1:1 wire parity with `Abeta-dev/kmp` (`github.com/abeta-dev/kmp/bff@v0.11.3` — 29 Wire Atoms / 31 Compose UI Atoms / 36 `ComposedNodeKind`s + `github.com/abeta-dev/go-libs@v0.10.0`), OpenAPI 3.1 + Scalar docs (`/openapi.json`, `/docs`), distroless Docker + 3-service Compose stack, and CI/CD security gates (`CI Quality Gate`).
+  - 1:1 wire parity with `Abeta-dev/kmp` (`github.com/abeta-dev/kmp/bff@v0.11.3` — 29 Wire Atoms / 31 Compose UI Atoms / 36 `ComposedNodeKind`s + `github.com/abeta-dev/go-libs@v0.17.0`), OpenAPI 3.1 + Scalar docs (`/openapi.json`, `/docs`), distroless Docker + 3-service Compose stack, and CI/CD security gates (`CI Quality Gate`).
 
 ## Non-Negotiable Architecture & PR Review Gates
 1. **Strict Clean Architecture**: `internal/domain` must pass `internal/domain/arch_test.go` with zero Gin, HTTP, handler, usecase, vertical, or infra imports.

@@ -139,10 +139,10 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 		}
 		rawSpec := wSpec.Body.String()
 		for _, token := range []string{
-			"(v0.7.0)",
+			"(v0.7.1)",
 			"github.com/abeta-dev/kmp/bff@v0.11.3",
-			"go-libs@v0.10.0",
-			"go-app-kit@v0.12.0",
+			"go-libs@v0.17.0",
+			"go-app-kit@v0.18.0",
 			"29 Wire Atoms",
 			"31 Compose UI Atoms",
 			"36 ComposedNodeKinds",
