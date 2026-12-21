@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -96,7 +97,7 @@ func loadConfig() appConfig {
 
 	var rateLimitRPS float64
 	if rawRPS := strings.TrimSpace(os.Getenv("RATE_LIMIT_RPS")); rawRPS != "" {
-		if parsed, err := strconv.ParseFloat(rawRPS, 64); err == nil && parsed > 0 {
+		if parsed, err := strconv.ParseFloat(rawRPS, 64); err == nil && !math.IsNaN(parsed) && !math.IsInf(parsed, 0) && parsed > 0 {
 			rateLimitRPS = parsed
 		}
 	}
@@ -150,77 +151,51 @@ func newLogger(level string) *slog.Logger {
 		)
 }
 
-func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
-	if log == nil {
-		log = logger.Default()
+func initPGPushStore(cfg appConfig, log *slog.Logger) (domain.PushInboxStore, notifications.PushDeviceStore, *pgxpool.Pool) {
+	if cfg.DatabaseURL == "" || len(cfg.PushEncryptionKey) < fieldcrypto.MinKeyLength {
+		return nil, nil, nil
 	}
-	gin.SetMode(cfg.GinMode)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	pool, poolErr := pgxpool.New(ctx, cfg.DatabaseURL)
+	cancel()
+	if poolErr != nil {
+		log.Warn("postgres pool init failed; falling back to in-memory push store", slog.Any("error", poolErr))
+		return nil, nil, nil
+	}
 
-	freshMod := fresh.New()
-	bitesMod := bites.New()
-	pulseMod := pulse.New()
-	martMod := mart.New()
-	sparkMod := spark.New()
-	tradeMod := trade.New()
-	payMod := pay.New()
+	keyring, krErr := fieldcrypto.NewKeyring([]byte(cfg.PushEncryptionKey), fieldcrypto.WithInfo("sdui-bff:push"))
+	if krErr != nil {
+		pool.Close()
+		log.Warn("push fieldcrypto keyring init failed; falling back to in-memory push store", slog.Any("error", krErr))
+		return nil, nil, nil
+	}
 
-	layoutClient := layoutclient.NewClient(cfg.LayoutEngineURL, nil)
-	composer := usecase.NewScreenComposer(
-		layoutClient,
-		freshMod,
-		bitesMod,
-		pulseMod,
-		martMod,
-		sparkMod,
-		tradeMod,
-		payMod,
-	)
-	actionExec := usecase.NewActionExecutor()
-	analyticsStore := analyticsstore.NewInMemoryStore(0)
-	analyticsSvc := usecase.NewAnalyticsService(analyticsStore)
+	pgOutbox, obErr := outboxpgstore.NewStore(pool)
+	if obErr != nil {
+		pool.Close()
+		log.Warn("postgres outbox store init failed; falling back to in-memory push store", slog.Any("error", obErr))
+		return nil, nil, nil
+	}
 
-	var (
-		pushInboxStore  domain.PushInboxStore
-		pushDeviceStore notifications.PushDeviceStore
-		pgPool          *pgxpool.Pool
-	)
-	if cfg.DatabaseURL != "" && len(cfg.PushEncryptionKey) >= fieldcrypto.MinKeyLength {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		pool, poolErr := pgxpool.New(ctx, cfg.DatabaseURL)
-		cancel()
-		if poolErr != nil {
-			log.Warn("postgres pool init failed; falling back to in-memory push store", slog.Any("error", poolErr))
-		} else {
-			keyring, krErr := fieldcrypto.NewKeyring([]byte(cfg.PushEncryptionKey), fieldcrypto.WithInfo("sdui-bff:push"))
-			if krErr != nil {
-				pool.Close()
-				log.Warn("push fieldcrypto keyring init failed; falling back to in-memory push store", slog.Any("error", krErr))
-			} else {
-				pgOutbox, obErr := outboxpgstore.NewStore(pool)
-				if obErr != nil {
-					pool.Close()
-					log.Warn("postgres outbox store init failed; falling back to in-memory push store", slog.Any("error", obErr))
-				} else {
-					pgPushStore, pgErr := pushstore.NewPGStore(pool, keyring, pushstore.WithPGOutboxStore(pgOutbox))
-					if pgErr != nil {
-						pool.Close()
-						log.Warn("postgres push store init failed; falling back to in-memory push store", slog.Any("error", pgErr))
-					} else {
-						if cfg.PushAutoMigrate {
-							migCtx, migCancel := context.WithTimeout(context.Background(), 15*time.Second)
-							if migErr := pgPushStore.ApplyMigrations(migCtx); migErr != nil {
-								log.Warn("postgres push auto-migration failed", slog.Any("error", migErr))
-							}
-							migCancel()
-						}
-						pgPool = pool
-						pushInboxStore = pgPushStore
-						pushDeviceStore = pgPushStore.DeviceStore()
-					}
-				}
-			}
+	pgPushStore, pgErr := pushstore.NewPGStore(pool, keyring, pushstore.WithPGOutboxStore(pgOutbox))
+	if pgErr != nil {
+		pool.Close()
+		log.Warn("postgres push store init failed; falling back to in-memory push store", slog.Any("error", pgErr))
+		return nil, nil, nil
+	}
+
+	if cfg.PushAutoMigrate {
+		migCtx, migCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if migErr := pgPushStore.ApplyMigrations(migCtx); migErr != nil {
+			log.Warn("postgres push auto-migration failed", slog.Any("error", migErr))
 		}
+		migCancel()
 	}
+	return pgPushStore, pgPushStore.DeviceStore(), pool
+}
+
+func initPushSubsystem(cfg appConfig, log *slog.Logger) (*usecase.PushService, *pushstore.SSEBroadcaster, *pgxpool.Pool) {
+	pushInboxStore, pushDeviceStore, pgPool := initPGPushStore(cfg, log)
 	if pushInboxStore == nil {
 		memStore := pushstore.NewStore(0)
 		pushInboxStore = memStore
@@ -244,11 +219,33 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 	if err != nil {
 		log.Warn("push delivery engine initialized in inbox-only mode", slog.Any("error", err))
 	}
-	pushSvc := usecase.NewPushService(pushInboxStore, deliveryEngine, sseBroadcaster)
+	return usecase.NewPushService(pushInboxStore, deliveryEngine, sseBroadcaster), sseBroadcaster, pgPool
+}
+
+func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
+	if log == nil {
+		log = logger.Default()
+	}
+	gin.SetMode(cfg.GinMode)
+
+	freshMod := fresh.New()
+	bitesMod := bites.New()
+	pulseMod := pulse.New()
+	martMod := mart.New()
+	sparkMod := spark.New()
+	tradeMod := trade.New()
+	payMod := pay.New()
+
+	layoutClient := layoutclient.NewClient(cfg.LayoutEngineURL, nil)
+	composer := usecase.NewScreenComposer(
+		layoutClient, freshMod, bitesMod, pulseMod, martMod, sparkMod, tradeMod, payMod,
+	)
+	analyticsSvc := usecase.NewAnalyticsService(analyticsstore.NewInMemoryStore(0))
+	pushSvc, sseBroadcaster, pgPool := initPushSubsystem(cfg, log)
 
 	router := handler.NewRouter(handler.Dependencies{
 		Composer:        composer,
-		Actions:         actionExec,
+		Actions:         usecase.NewActionExecutor(),
 		Analytics:       analyticsSvc,
 		Push:            pushSvc,
 		NotificationHub: sseBroadcaster.Hub(),
