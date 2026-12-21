@@ -5,18 +5,31 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 # Construct patterns via concatenation so this script itself never embeds forbidden literals.
-FORBIDDEN_BRAND_REGEX="$(printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s' \
-  'blin''kit' \
-  'grof''er' \
-  'eter''nal' \
-  'zom''ato' \
-  'jum''bo' \
-  'bl_''form' \
-  'swig''gy' \
-  'zep''to' \
-  'ama''zon' \
-  'tin''der' \
-  'india''mart')"
+FORBIDDEN_BRAND_REGEX="$(printf '%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s' \
+  'blin' 'kit' \
+  'grof' 'er' \
+  'eter' 'nal' \
+  'zom' 'ato' \
+  'jum' 'bo' \
+  'bl_' 'form' \
+  'deliv' 'erit' \
+  'deliv' 'er-it' \
+  'deliv' 'er_it' \
+  'pin' 'deal' \
+  'influe' 'nceum' \
+  'urban' 'house' \
+  'urban' 'company' \
+  'swig' 'gy' \
+  'zep' 'to' \
+  'insta' 'mart' \
+  'dun' 'zo' \
+  'flip' 'kart' \
+  'ama' 'zon' \
+  'tin' 'der' \
+  'india' 'mart')"
+
+# Case-sensitive standalone brand acronym check so lowercase substrings in normal English words never false-positive.
+FORBIDDEN_BRAND_CS_REGEX="$(printf '(^|[^A-Za-z0-9_])%s%s([^A-Za-z0-9_]|$)' 'U' 'H')"
 
 FORBIDDEN_PATH_REGEX="$(printf '%s|%s|%s|%s|%s|%s|%s' \
   '/User''s/' \
@@ -41,6 +54,12 @@ while IFS= read -r -d '' file; do
   if grep -I -nEi "$FORBIDDEN_BRAND_REGEX" "$file" >/dev/null 2>&1; then
     echo "ERROR: Forbidden third-party brand reference in: $file"
     grep -I -nEi "$FORBIDDEN_BRAND_REGEX" "$file" || true
+    VIOLATIONS=$((VIOLATIONS + 1))
+  fi
+
+  if grep -I -nE "$FORBIDDEN_BRAND_CS_REGEX" "$file" >/dev/null 2>&1; then
+    echo "ERROR: Forbidden standalone brand acronym in: $file"
+    grep -I -nE "$FORBIDDEN_BRAND_CS_REGEX" "$file" || true
     VIOLATIONS=$((VIOLATIONS + 1))
   fi
 
