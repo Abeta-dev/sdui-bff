@@ -1,6 +1,6 @@
 ---
 name: abeta-sdui-bff
-description: Develop, test, and operate the Abeta Multi-Vertical SDUI Domain BFF (github.com/abeta-dev/sdui-bff v0.7.0, Go 1.26.0 Clean Architecture) powering 7 stateful vertical apps (Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, Abeta Pay) plus multi-platform Push Notifications & durable Notification Inbox/SSE over github.com/abeta-dev/kmp/bff@v0.11.3, github.com/abeta-dev/go-app-kit@v0.12.0, and github.com/abeta-dev/go-libs@v0.10.0 with optional Abeta-dev/layout-engine hydration.
+description: Develop, test, and operate the Abeta Multi-Vertical SDUI Domain BFF (github.com/abeta-dev/sdui-bff v0.7.1, Go 1.26.0 Clean Architecture) powering 7 stateful vertical apps (Abeta Fresh, Abeta Bites, Abeta Pulse, Abeta Mart, Abeta Spark, Abeta Trade, Abeta Pay) plus multi-platform Push Notifications & durable Notification Inbox/SSE over github.com/abeta-dev/kmp/bff@v0.11.3, github.com/abeta-dev/go-app-kit@v0.18.0, and github.com/abeta-dev/go-libs@v0.17.0 with optional Abeta-dev/layout-engine hydration.
 ---
 
 # Abeta SDUI Domain BFF (`abeta-dev/sdui-bff`)
@@ -40,7 +40,7 @@ sdui-bff/
    - Import `github.com/abeta-dev/kmp/bff/pkg/sdui/{actions,analytics,atoms,molecules,snippets,theming}` directly — never duplicate wire structs.
    - Maintain full parity with all **29 Wire Atoms** / **31 Compose UI Atoms** (incl. `CountdownAtom`, `MediaPagerAtom`, & the 12 extended atoms `QrCode`, `OtpInput`, `Select`, `SegmentedControl`, `RadioGroup`, `Rating`, `Price`, `Badge`, `AlertBanner`, `StatTile`, `KeyValueRow`, `Chip`), **23 canonical SnippetTypes** (including sticky `search_bar`, `swipe_deck`, `chip_group`, `product_card`, `nudge_bar`, `marquee_strip`, `order_tracker`, `composed_block`, `custom_slot`, and `graph_canvas` with **36 `ComposedNodeKind`s** plus Express Quick-Commerce `molecules`), deterministic `snippets.EnsureComponentIDs`, batched analytics (`POST /api/v1/analytics/events`, `GET /api/v1/analytics/summary`), **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, and Free-Delivery threshold `FloatingCartSpec` docks.
 2. **Envelope Compatibility**:
-   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.10.0` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`).
+   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.17.0` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`).
 3. **KMP String-Only Tracking Property Rule**:
    - `TrackingContract.properties` on `abeta-dev/kmp` deserializes strictly as `Map<String, String>`.
    - Always emit string-only values inside every tracking property map (never ints, bools, floats, or nested maps).

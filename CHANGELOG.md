@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.7.1] - 2026-12-21
+
+### Changed & Security
+- **Ecosystem Dependency Upgrade (`go-libs@v0.17.0`, `go-app-kit@v0.18.0`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.10.0` → **`v0.17.0`** and `github.com/abeta-dev/go-app-kit` `v0.12.0` → **`v0.18.0`** (superseding stale Dependabot `#10`).
+  - Migrated PostgreSQL outbox store wiring in `cmd/sdui-bff/main.go` and `internal/infra/pushstore/pg_store.go` to `github.com/abeta-dev/go-app-kit/outbox/pgstore` (`outboxpgstore.NewStore`, `outboxpgstore.DBOperator`, `outbox.RelayStore`, `cfg.RelayStore`) cleanly adopting `go-app-kit v0.18.0`'s leaf-isolated adapter package.
+- **GitHub Actions Security Maintenance (`#11`)**:
+  - Updated SHA-pinned `github/codeql-action/{init,analyze,upload-sarif}` `v4.39.6` → **`v4.39.7`** (addressing `GHSA-r4rr-x8p7-qv2x`) and `softprops/action-gh-release` `v3.0.5` → **`v3.0.6`**.
+- Synchronized `v0.7.1`, `github.com/abeta-dev/go-libs@v0.17.0`, and `github.com/abeta-dev/go-app-kit@v0.18.0` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/*.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `.github/` references, `internal/handler/openapi.go`, `internal/handler/handler_test.go`, `llms_embed_test.go`, and `scripts/check_docs_and_llms_freshness.py`.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
