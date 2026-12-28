@@ -19,11 +19,16 @@ type DetailPageSpec struct {
 }
 
 // NewDetailPage returns a page builder with the shared toolbar (title,
-// subtitle, back icon) and a centered 960dp adaptive layout.
+// subtitle, back icon) and a centered 960dp adaptive layout. The split pane is
+// enabled only when spec.SecondaryID is set.
 func NewDetailPage(spec DetailPageSpec) *snippets.PageBuilder {
 	title := atoms.NewText(spec.Title, theming.TypographyTitleMedium, theming.ColorTextPrimary)
 	subtitle := atoms.NewText(spec.Subtitle, theming.TypographyBodySmall, theming.ColorTextSecondary)
 	back := spec.BackIcon
+	var secondary []string
+	if spec.SecondaryID != "" {
+		secondary = []string{spec.SecondaryID}
+	}
 	return snippets.NewPage(spec.PageID, spec.PageTitle).
 		WithToolbar(snippets.ToolbarSpec{
 			Title:          &title,
@@ -34,7 +39,7 @@ func NewDetailPage(spec DetailPageSpec) *snippets.PageBuilder {
 		WithAdaptiveLayout(snippets.AdaptivePageSpec{
 			LayoutMode:          snippets.LayoutModeCentered,
 			MaxWidthDp:          atoms.IntPtr(960),
-			SplitPaneEnabled:    true,
-			SecondarySnippetIDs: []string{spec.SecondaryID},
+			SplitPaneEnabled:    len(secondary) > 0,
+			SecondarySnippetIDs: secondary,
 		})
 }

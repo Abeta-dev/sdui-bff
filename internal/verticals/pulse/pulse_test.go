@@ -12,6 +12,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/pulse"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 func TestPulseDescriptorAndRouting(t *testing.T) {
@@ -297,5 +298,25 @@ func checkStringMap(t *testing.T, raw any, path string) {
 		if _, isStr := v.(string); !isStr {
 			t.Errorf("KMP wire violation at %s.%s: expected string, got %T (%v)", path, k, v, v)
 		}
+	}
+}
+
+func TestBookingCountKeepsCountingPastTheRecordCap(t *testing.T) {
+	t.Parallel()
+	mod := pulse.New()
+	const n = recordcap.MaxRecords + 5
+	var last domain.ActionResult
+	for i := 0; i < n; i++ {
+		res, err := mod.BookTickets(context.Background(), domain.BookingRequest{EventID: "evt-orbital-imax", Quantity: 1})
+		if err != nil {
+			t.Fatalf("BookTickets %d: %v", i, err)
+		}
+		last = res
+	}
+	if got := mod.BookingCount(); got != n {
+		t.Fatalf("BookingCount() = %d, want %d", got, n)
+	}
+	if got := last.Data["total_bookings"]; got != n {
+		t.Fatalf("total_bookings = %v, want %d", got, n)
 	}
 }

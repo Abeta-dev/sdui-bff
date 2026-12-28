@@ -53,6 +53,9 @@ type Module struct {
 	contacts          []payContact
 	transferSeq       int
 	transfers         []domain.TransferRecord
+	// transferCount counts every transfer, the seed included; transfers keeps
+	// only the most recent recordcap.MaxRecords of them.
+	transferCount int
 }
 
 // New initializes the Abeta Pay vertical with seeded wallet telemetry and settlement #PAY-3081.
@@ -81,6 +84,7 @@ func New() *Module {
 		contacts:          seedContacts(),
 		transferSeq:       3081,
 		transfers:         []domain.TransferRecord{seedTransfer},
+		transferCount:     1,
 	}
 }
 
@@ -246,6 +250,7 @@ func (m *Module) ExecuteTransfer(ctx context.Context, req domain.TransferRequest
 		CreatedAt:     time.Now().UTC(),
 	}
 	m.transfers = recordcap.Append(m.transfers, rec)
+	m.transferCount++
 	balanceAfter := m.balanceCents
 	m.mu.Unlock()
 
@@ -434,7 +439,7 @@ func (m *Module) snapshot() walletSnapshot {
 		CardContactless:   m.cardContactless,
 		CardSpendLimitUSD: m.cardSpendLimitUSD,
 		LatestTransfer:    latest,
-		TransferCount:     len(m.transfers),
+		TransferCount:     m.transferCount,
 		Contacts:          contacts,
 	}
 }

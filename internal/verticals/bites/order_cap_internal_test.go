@@ -2,6 +2,8 @@ package bites
 
 import (
 	"context"
+	"errors"
+	"math"
 	"testing"
 
 	"github.com/abeta-dev/sdui-bff/internal/domain"
@@ -25,5 +27,16 @@ func TestPlaceFoodOrderKeepsOnlyRecentOrders(t *testing.T) {
 	}
 	if _, ok := m.orders[m.latestOrderID]; !ok {
 		t.Fatal("the latest order was dropped")
+	}
+}
+
+func TestPlaceFoodOrderRejectsOverflowingItemCount(t *testing.T) {
+	t.Parallel()
+	m := New()
+	_, err := m.PlaceFoodOrder(context.Background(), domain.ExpressOrderRequest{
+		Items: map[string]int{"ghee_roast_dosa": math.MaxInt/2 + 1, "filter_coffee": math.MaxInt/2 + 1},
+	})
+	if !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("got %v, want ErrInvalidInput", err)
 	}
 }

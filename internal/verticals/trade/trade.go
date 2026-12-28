@@ -35,6 +35,9 @@ type Module struct {
 	suppliers []supplierProfile
 	rfqSeq    int
 	rfqs      []domain.RFQRecord
+	// rfqCount counts every RFQ; rfqs keeps only the most recent
+	// recordcap.MaxRecords of them.
+	rfqCount int
 }
 
 // New initializes the Abeta Trade vertical with verified wholesale manufacturers.
@@ -140,7 +143,8 @@ func (m *Module) SubmitRFQ(ctx context.Context, req domain.RFQRequest) (domain.A
 		CreatedAt:    time.Now().UTC(),
 	}
 	m.rfqs = recordcap.Append(m.rfqs, rec)
-	rfqCount := len(m.rfqs)
+	m.rfqCount++
+	rfqCount := m.rfqCount
 	m.mu.Unlock()
 
 	celebration := actions.NewTriggerFeedbackAction("trade_rfq_celebration_"+quoteID, actions.TriggerFeedbackPayload{
@@ -199,7 +203,7 @@ func (m *Module) renderHome(req domain.ScreenRequest) snippets.PageResponse {
 	m.mu.RLock()
 	allSuppliers := make([]supplierProfile, len(m.suppliers))
 	copy(allSuppliers, m.suppliers)
-	rfqCount := len(m.rfqs)
+	rfqCount := m.rfqCount
 	m.mu.RUnlock()
 
 	filtered := filterSuppliers(allSuppliers, filter, query)

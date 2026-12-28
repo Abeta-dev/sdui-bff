@@ -27,3 +27,11 @@ func TestNewDetailPage(t *testing.T) {
 		t.Fatalf("adaptive layout not set: %+v", al)
 	}
 }
+
+func TestNewDetailPageWithoutSecondaryHasNoSplitPane(t *testing.T) {
+	page := NewDetailPage(DetailPageSpec{PageID: "detail", PageTitle: "Thing", Title: "Thing"}).Build()
+	al := page.AdaptiveLayout
+	if al == nil || al.SplitPaneEnabled || len(al.SecondarySnippetIDs) != 0 {
+		t.Fatalf("blank SecondaryID should disable the split pane: %+v", al)
+	}
+}

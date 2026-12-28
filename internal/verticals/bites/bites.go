@@ -135,9 +135,8 @@ func (m *Module) PlaceFoodOrder(ctx context.Context, req domain.ExpressOrderRequ
 	rest := m.matchRestaurantLocked(req.Items)
 	itemCount := req.ItemCount
 	if itemCount == 0 {
-		for _, qty := range req.Items {
-			itemCount += qty
-		}
+		// ValidateQuantities above bounds the sum, so this can't fail.
+		itemCount, _, _ = req.LineTotals(nil)
 		if itemCount == 0 {
 			itemCount = 2
 		}
@@ -159,13 +158,7 @@ func (m *Module) PlaceFoodOrder(ctx context.Context, req domain.ExpressOrderRequ
 		PlacedAt:       time.Now().UTC(),
 	}
 	m.orders[orderID] = order
-	m.orderIDs = append(m.orderIDs, orderID)
-	if over := len(m.orderIDs) - recordcap.MaxRecords; over > 0 {
-		for _, old := range m.orderIDs[:over] {
-			delete(m.orders, old)
-		}
-		m.orderIDs = append([]string(nil), m.orderIDs[over:]...)
-	}
+	m.orderIDs = recordcap.AppendEvict(m.orderIDs, orderID, func(old string) { delete(m.orders, old) })
 	m.latestOrderID = orderID
 	m.mu.Unlock()
 
