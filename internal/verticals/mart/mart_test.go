@@ -413,3 +413,17 @@ func assertStringOnlyTrackingProps(t *testing.T, v any) {
 	}
 	walk(root)
 }
+
+func TestPlaceOrderRejectsTotalsOverTheCap(t *testing.T) {
+	t.Parallel()
+	m := mart.New()
+	// Each line is within MaxOrderItemQty, but the catalog total passes MaxOrderTotalUSD.
+	big := domain.ExpressOrderRequest{Items: map[string]int{"mrt_laptop_pro": domain.MaxOrderItemQty, "mrt_tablet_air": domain.MaxOrderItemQty}}
+	if _, err := m.PlaceOrder(context.Background(), big); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("over-cap order: got %v, want ErrInvalidInput", err)
+	}
+	overflow := domain.ExpressOrderRequest{Items: map[string]int{"mrt_laptop_pro": 27000000000000000}}
+	if _, err := m.PlaceOrder(context.Background(), overflow); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("overflowing order: got %v, want ErrInvalidInput", err)
+	}
+}

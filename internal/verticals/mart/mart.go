@@ -40,6 +40,7 @@ type martOrderRecord struct {
 type Module struct {
 	mu         sync.RWMutex
 	catalog    []catalogProduct
+	priceBySKU map[string]int
 	orderSeq   int
 	orderCount int
 	orders     []martOrderRecord
@@ -47,9 +48,15 @@ type Module struct {
 
 // New initializes the Abeta Mart vertical with a curated multi-category catalog.
 func New() *Module {
+	catalog := seedCatalog()
+	priceBySKU := make(map[string]int, len(catalog))
+	for _, p := range catalog {
+		priceBySKU[p.SKU] = p.UnitPriceCents
+	}
 	return &Module{
-		catalog:  seedCatalog(),
-		orderSeq: 1000,
+		catalog:    catalog,
+		priceBySKU: priceBySKU,
+		orderSeq:   1000,
 	}
 }
 
@@ -113,12 +120,15 @@ func (m *Module) PlaceOrder(ctx context.Context, req domain.ExpressOrderRequest)
 	if err := req.ValidateQuantities("sku"); err != nil {
 		return domain.ActionResult{}, err
 	}
+	itemCount, totalUSD, err := m.summarizeOrder(req)
+	if err != nil {
+		return domain.ActionResult{}, err
+	}
 
 	m.mu.Lock()
 	m.orderSeq++
 	m.orderCount++
 	orderID := fmt.Sprintf("MRT-%04d", m.orderSeq)
-	itemCount, totalUSD := m.summarizeOrderLocked(req)
 	m.orders = recordcap.Append(m.orders, martOrderRecord{
 		OrderID:   orderID,
 		ItemCount: itemCount,
@@ -396,36 +406,16 @@ func (m *Module) renderProductDetail(req domain.ScreenRequest) snippets.PageResp
 		Build()
 }
 
-func (m *Module) summarizeOrderLocked(req domain.ExpressOrderRequest) (int, float64) {
-	priceBySKU := make(map[string]int, len(m.catalog))
-	for _, p := range m.catalog {
-		priceBySKU[p.SKU] = p.UnitPriceCents
+// summarizeOrder returns the item count and total for req, pricing an order
+// with no catalog items at the first product. priceBySKU is built once in New
+// and never written, so this needs no lock.
+func (m *Module) summarizeOrder(req domain.ExpressOrderRequest) (int, float64, error) {
+	itemCount, totalUSD, err := req.Summary(m.priceBySKU)
+	if err != nil {
+		return 0, 0, err
 	}
-	totalItems := 0
-	totalCents := 0
-	for sku, qty := range req.Items {
-		if qty <= 0 {
-			continue
-		}
-		totalItems += qty
-		if cents, ok := priceBySKU[sku]; ok {
-			totalCents += cents * qty
-		}
-	}
-	if totalItems == 0 {
-		if req.ItemCount > 0 {
-			totalItems = req.ItemCount
-		} else {
-			totalItems = 1
-		}
-	}
-	totalUSD := req.TotalUSD
 	if totalUSD <= 0 {
-		if totalCents > 0 {
-			totalUSD = float64(totalCents) / 100.0
-		} else {
-			totalUSD = float64(m.catalog[0].UnitPriceCents) / 100.0
-		}
+		totalUSD = float64(m.catalog[0].UnitPriceCents) / 100.0
 	}
-	return totalItems, totalUSD
+	return itemCount, totalUSD, nil
 }
