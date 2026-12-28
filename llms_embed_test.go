@@ -75,7 +75,7 @@ func TestEmbeddedLLMsDocsMatchDiskAndSpec(t *testing.T) {
 			"Abeta Spark",
 			"Abeta Trade",
 			"Abeta Pay",
-			"v0.7.1",
+			"v0.7.2",
 			"github.com/abeta-dev/kmp/bff@v0.11.3",
 			"github.com/abeta-dev/go-libs@v0.24.0",
 			"github.com/abeta-dev/go-app-kit@v0.27.0",

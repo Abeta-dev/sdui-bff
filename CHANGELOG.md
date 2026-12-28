@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [0.7.2] - 2026-12-28
 
 ### Changed & Security
 - **Ecosystem Dependency Upgrade (`go-libs@v0.24.0`, `go-app-kit@v0.27.0`, `pgx/v5@v5.14.0`)**:
@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Updated JWT test secrets in `internal/handler/handler_test.go` and `internal/handler/push_handler_test.go` to 32+ bytes satisfying `go-libs@v0.24.0` `ginmw.MinJWTSecretBytes`.
 - **GitHub Actions & AI-DLC Harness Upgrade (`v0.6.10`)**:
   - Upgraded SHA-pinned `Abeta-dev/abeta-aidlc` reusable workflows and `harness_ref` inputs in `.github/workflows/{aidlc-gates,ai-pr-review}.yml` from `v0.6.1` → **`v0.6.10`** (`e5275ff777f550369bcbf28e985b96800914688e`), `golangci/golangci-lint-action` `v9.3.0` → **`v10.0.0`**, and `softprops/action-gh-release` `v3.0.6` → **`v3.1.1`**, superseding Dependabot `#16`.
-- Synchronized `go-libs@v0.24.0` and `go-app-kit@v0.27.0` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/*.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `.github/` references, `internal/handler/openapi.go`, `internal/handler/handler_test.go`, `llms_embed_test.go`, and `scripts/check_docs_and_llms_freshness.py`.
+- Synchronized `v0.7.2`, `go-libs@v0.24.0`, and `go-app-kit@v0.27.0` across `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/*.md`, `skills/abeta-sdui-bff/SKILL.md`, `agents/bff-engineer.md`, `.github/` references, `internal/handler/openapi.go`, `internal/handler/handler_test.go`, `llms_embed_test.go`, and `scripts/check_docs_and_llms_freshness.py`.
 
 ## [0.7.1] - 2026-12-21
 
