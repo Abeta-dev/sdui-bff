@@ -62,7 +62,8 @@ func registerOpenAPIRoutes(engine *gin.Engine, name string, requireAuth bool) {
 	specBytes := mustBuildOpenAPISpec(name, requireAuth)
 	docsHTML := buildDocsHTML(name)
 
-	engine.GET("/openapi.json", ETagMiddleware(), func(c *gin.Context) {
+	// The spec is public (outside the JWT-guarded /api/v1 group), so it stays publicly cacheable.
+	engine.GET("/openapi.json", ETagMiddleware(false), func(c *gin.Context) {
 		c.Data(http.StatusOK, "application/json; charset=utf-8", specBytes)
 	})
 

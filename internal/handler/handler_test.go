@@ -555,9 +555,7 @@ func TestLayoutEngineIntegratedMode(t *testing.T) {
 }
 
 func TestOptionalAuthAndRateLimiting(t *testing.T) {
-	// Not parallel because ginmw.SetJWTSecret updates package-level auth secret.
 	secret := "test-sdui-bff-jwt-secret-32-bytes!"
-	t.Cleanup(func() { _ = ginmw.SetJWTSecret("") })
 
 	router, _ := newTestRouter("", secret, 1)
 

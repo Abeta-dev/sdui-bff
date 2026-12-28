@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/abeta-dev/go-libs/ginmw"
+	"github.com/abeta-dev/go-libs/httputil"
 	"github.com/abeta-dev/go-libs/logger"
 	"github.com/abeta-dev/go-libs/ratelimit"
 	"github.com/abeta-dev/go-libs/sse"
@@ -24,6 +26,7 @@ import (
 	"github.com/abeta-dev/sdui-bff/internal/verticals/spark"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/trade"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 const serviceName = "abeta-sdui-bff"
@@ -55,6 +58,9 @@ type Dependencies struct {
 	// tenant and user with X-Tenant-ID and X-User-ID. Leave it off outside local
 	// demos: anyone could then act as any user.
 	AllowHeaderIdentity bool
+	// DBHealthCheck, when set, is called by /readyz; an error reports the
+	// instance not ready (503). main wires it to the Postgres pool's Ping.
+	DBHealthCheck func(context.Context) error
 }
 
 type bffHandler struct {
@@ -99,24 +105,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	registerOpenAPIRoutes(engine, serviceName, strings.TrimSpace(deps.JWTSecret) != "")
 
 	v1 := engine.Group("/api/v1")
-	if secret := strings.TrimSpace(deps.JWTSecret); secret != "" {
-		// The secret lives in this router's middleware, not a package global, and a
-		// secret that is too short fails closed (every request gets 401).
-		if len(secret) < ginmw.MinJWTSecretBytes {
-			log.Error("JWT_SECRET is shorter than the minimum; every authenticated request will be rejected",
-				slog.Int("min_bytes", ginmw.MinJWTSecretBytes))
-		}
-		authOpts := []ginmw.AuthOption{ginmw.WithJWTSecret([]byte(secret))}
-		if iss := strings.TrimSpace(deps.JWTIssuer); iss != "" {
-			authOpts = append(authOpts, ginmw.WithJWTIssuer(iss))
-		}
-		if aud := strings.TrimSpace(deps.JWTAudience); aud != "" {
-			authOpts = append(authOpts, ginmw.WithJWTAudience(aud))
-		}
-		v1.Use(ginmw.AuthMiddleware(authOpts...))
-	}
+	authEnabled := registerAuth(v1, deps, log)
 
-	etag := ETagMiddleware()
+	etag := ETagMiddleware(authEnabled)
 	v1.GET("/apps", etag, h.listApps)
 	v1.GET("/screens", etag, h.listScreens)
 	v1.GET("/screens/:screenId", varyOnTargeting, etag, h.getScreen)
@@ -151,6 +142,31 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	return engine
 }
 
+// registerAuth installs JWT auth on v1 when deps.JWTSecret is set and reports
+// whether it did. The secret lives in this router's middleware, not a package
+// global. main refuses to start with a secret shorter than
+// ginmw.MinJWTSecretBytes; a router built directly with one fails closed
+// (every request gets 401).
+func registerAuth(v1 *gin.RouterGroup, deps Dependencies, log *slog.Logger) bool {
+	secret := strings.TrimSpace(deps.JWTSecret)
+	if secret == "" {
+		return false
+	}
+	if len(secret) < ginmw.MinJWTSecretBytes {
+		log.Error("JWT_SECRET is shorter than the minimum; every authenticated request will be rejected",
+			slog.Int("min_bytes", ginmw.MinJWTSecretBytes))
+	}
+	authOpts := []ginmw.AuthOption{ginmw.WithJWTSecret([]byte(secret))}
+	if iss := strings.TrimSpace(deps.JWTIssuer); iss != "" {
+		authOpts = append(authOpts, ginmw.WithJWTIssuer(iss))
+	}
+	if aud := strings.TrimSpace(deps.JWTAudience); aud != "" {
+		authOpts = append(authOpts, ginmw.WithJWTAudience(aud))
+	}
+	v1.Use(ginmw.AuthMiddleware(authOpts...))
+	return true
+}
+
 func (h *bffHandler) modeLabel() string {
 	if h.deps.LayoutClient != nil && h.deps.LayoutClient.Enabled() {
 		return "layout-engine"
@@ -167,22 +183,30 @@ func (h *bffHandler) healthz(c *gin.Context) {
 }
 
 func (h *bffHandler) readyz(c *gin.Context) {
+	ctx := c.Request.Context()
 	enabled := h.deps.LayoutClient != nil && h.deps.LayoutClient.Enabled()
-	connected := enabled && h.deps.LayoutClient.HealthCheck(c.Request.Context())
+	connected := enabled && h.deps.LayoutClient.HealthCheck(ctx)
+	dbChecked := h.deps.DBHealthCheck != nil
+	dbConnected := dbChecked && h.deps.DBHealthCheck(ctx) == nil
 
 	// A configured layout engine that can't be reached means this instance would
-	// serve fallback screens, so it reports not ready and load balancers skip it.
+	// serve fallback screens, and an unreachable database means push and inbox
+	// calls would fail, so either reports not ready and load balancers skip it.
 	status, label := http.StatusOK, "ready"
-	if enabled && !connected {
+	if (enabled && !connected) || (dbChecked && !dbConnected) {
 		status, label = http.StatusServiceUnavailable, "not_ready"
 	}
-	c.JSON(status, gin.H{
+	body := gin.H{
 		"status":                  label,
 		"service":                 serviceName,
 		"mode":                    h.modeLabel(),
 		"layout_engine_enabled":   enabled,
 		"layout_engine_connected": connected,
-	})
+	}
+	if dbChecked {
+		body["database_connected"] = dbConnected
+	}
+	c.JSON(status, body)
 }
 
 func (h *bffHandler) listApps(c *gin.Context) {
@@ -232,7 +256,7 @@ func (h *bffHandler) getScreen(c *gin.Context) {
 		Platform:    strings.TrimSpace(c.GetHeader("X-Platform")),
 		UserSegment: strings.TrimSpace(c.GetHeader("X-User-Segment")),
 		WindowClass: strings.TrimSpace(c.GetHeader("X-Window-Class")),
-		TenantID:    strings.TrimSpace(c.GetHeader("X-Tenant-ID")),
+		TenantID:    screenTenantID(c),
 		Cursor:      c.Query("cursor"),
 		Extra:       extra,
 	}
@@ -247,6 +271,17 @@ func (h *bffHandler) getScreen(c *gin.Context) {
 		c.Header("X-SDUI-Source", source)
 	}
 	ginmw.RespondSuccess(c, page)
+}
+
+// screenTenantID returns the tenant a screen is rendered for: the signed
+// tenant_id claim when the request carries JWT claims with one, else the
+// X-Tenant-ID header. A header can't override the claim, so an authenticated
+// caller can't read another tenant's CMS screens.
+func screenTenantID(c *gin.Context) string {
+	if claims := ginmw.GetClaims(c); claims != nil && claims.TenantID != uuid.Nil {
+		return claims.TenantID.String()
+	}
+	return strings.TrimSpace(c.GetHeader("X-Tenant-ID"))
 }
 
 func (h *bffHandler) executeAction(c *gin.Context) {
@@ -489,7 +524,9 @@ func respondDomainError(c *gin.Context, err error) {
 // tenant's or platform's screen to another.
 const targetingHeaders = "X-City, X-Platform, X-User-Segment, X-Window-Class, X-Tenant-ID"
 
+// varyOnTargeting merges targetingHeaders into the Vary header set by the
+// compression middleware, so the response carries one deduplicated Vary line.
 func varyOnTargeting(c *gin.Context) {
-	c.Writer.Header().Add("Vary", targetingHeaders)
+	httputil.MergeVaryHeaders(c.Writer.Header(), strings.Split(targetingHeaders, ",")...)
 	c.Next()
 }
