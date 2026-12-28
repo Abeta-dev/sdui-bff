@@ -16,14 +16,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - JWT auth keeps its secret in the router's middleware (`ginmw.WithJWTSecret`) instead of the deprecated global `ginmw.SetJWTSecret`, logs an error for a secret under 32 bytes, and checks `iss` / `aud` when `JWT_ISSUER` / `JWT_AUDIENCE` are set.
 - The API docs page loads Scalar from a pinned version (`@scalar/api-reference@1.89.0`) with a Subresource Integrity hash.
 - `docker-compose.yaml` publishes Postgres on `127.0.0.1` only and pins the layout-engine image to `0.5.4` instead of `latest`.
+- **Breaking:** a request with JWT claims takes its push and inbox identity from the token only. A token with neither `sub` nor `user_id` now gets `401` instead of falling back to `X-User-ID` or the shared demo user, and a token without `tenant_id` uses the default tenant rather than `X-Tenant-ID`. `GET /api/v1/screens/:screenId` uses the `tenant_id` claim over `X-Tenant-ID`, so an authenticated caller can't read another tenant's CMS screens.
+- **Breaking:** startup fails when `JWT_ISSUER` or `JWT_AUDIENCE` is set without `JWT_SECRET` (auth would have been off) or when `JWT_SECRET` is under 32 bytes (every request would have been rejected while `/readyz` said ready).
+- **Breaking:** express orders (Fresh, Bites, Mart) reject a quantity above 999 per item, more than 9,999 items, and a `total_usd` or catalog total that is negative, NaN, infinite or above $100,000. Huge quantities used to overflow `int` into `$0` or negative orders. Totals are computed in `domain.ExpressOrderRequest.LineTotals` / `Summary`, which check every sum before adding.
+- Abeta Pay rejects an `amount_usd` that rounds to 0 cents (it used to settle the $125 default), checks `amount_usd` against the $2,500 cap even when `amount_cents` is set, and rejects a NaN or infinite `spend_limit_usd` on card controls.
 
 ### Fixed
 - A failing layout engine on proxied screens now returns `502 UPSTREAM_ERROR` instead of `404 NOT_FOUND`.
 - `/readyz` returns 503 when a configured layout engine can't be reached.
-- Each vertical keeps at most its 1,000 most recent orders, bookings, transfers or RFQs in memory, so a stream of requests can't grow memory without limit.
+- Each vertical keeps at most its 1,000 most recent orders, bookings, transfers, RFQs, Spark swipes or Spark matches in memory, so a stream of requests can't grow memory without limit. Past the cap, `recordcap` shifts records in place instead of allocating a new array per write, and Pulse, Trade and Pay keep counting bookings, RFQs and transfers past 1,000.
+- With `DATABASE_URL` set, startup pings Postgres (`pgxpool.New` alone never connects), so an unreachable database fails startup instead of logging "postgres" and serving errors. `/readyz` now reports `database_connected` and returns 503 while the database is unreachable.
+- Push no longer panics on `GET /api/v1/push/config` or a send when the delivery engine fails to start (inbox-only mode): a nil engine was stored in the interface as a non-nil value.
+- Abeta Spark's deck counts only seeded profiles as remaining, instead of subtracting dynamic `spark_*` swipes and going negative.
+- `GET /api/v1/screens/:screenId` sends a single merged `Vary` header instead of a second `Vary` line next to the compression middleware's, and with JWT auth on, ETag responses under `/api/v1` are always `private` with `Vary: Authorization`.
+- `pagekit.NewDetailPage` enables the split pane only when a secondary snippet is set, instead of emitting `[""]`.
 
 ### Documentation
 - README documents every environment variable; `render.yaml` now says 7 verticals, in-memory state and the optional `JWT_SECRET`.
+- OpenAPI documents `/readyz` 503, the screen route's 502 and `Vary` header, and `/push/test` 401/403. `.env.example` adds `JWT_ISSUER`, `JWT_AUDIENCE`, `DATABASE_URL`, `PUSH_ENCRYPTION_KEY`, `PUSH_AUTO_MIGRATE` and `PUSH_ALLOW_MEMORY_FALLBACK`; `llms-full.txt`, `docs/architecture.md`, `docs/push-staging-and-device-qa.md`, `AGENTS.md`, `CLAUDE.md` and the `abeta-sdui-bff` skill describe the new identity, startup and order rules.
 
 ## [0.7.2] - 2026-12-28
 

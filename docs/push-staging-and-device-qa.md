@@ -30,7 +30,11 @@ export APNS_PRIVATE_KEY_PEM="$(cat /run/secrets/AuthKey.p8)"
 export APNS_SANDBOX="true" # set "false" for TestFlight / App Store production
 ```
 
-> When `DATABASE_URL` is unset, `sdui-bff` falls back automatically to its thread-safe in-memory store with ephemeral VAPID keys so local development requires zero external services.
+> When `DATABASE_URL` is unset, `sdui-bff` uses its thread-safe in-memory store with ephemeral VAPID keys so local development requires zero external services.
+>
+> When `DATABASE_URL` is set, startup pings Postgres and **fails** if it can't be reached, `PUSH_ENCRYPTION_KEY` is shorter than 32 bytes, or the store or `PUSH_AUTO_MIGRATE` fails. Set `PUSH_ALLOW_MEMORY_FALLBACK=true` only if losing push data on restart is acceptable. While running, `GET /readyz` reports `database_connected` and returns `503` when Postgres is unreachable.
+>
+> Push and inbox calls take the tenant and user from the JWT only (`sub`, else `user_id`; `tenant_id`, else `abeta-default`). A token without `sub` or `user_id` gets `401`. Set `JWT_SECRET` (32+ bytes) in staging; `POST /api/v1/push/test` returns `403` without it.
 
 ---
 
@@ -48,7 +52,8 @@ go test -count=1 -race -v ./internal/infra/pushstore ./internal/handler -run 'Te
 
 ```bash
 BASE="https://staging-bff.example.com"
-HDR=(-H "Authorization: Bearer $JWT" -H "X-Tenant-ID: tenant-1" -H "X-User-ID: user-1")
+# Identity comes from the token's sub / user_id and tenant_id claims; X-Tenant-ID and X-User-ID are ignored.
+HDR=(-H "Authorization: Bearer $JWT")
 
 # 1. Verify enabled transports & VAPID public key
 curl -fsS "${HDR[@]}" "$BASE/api/v1/push/config" | jq .

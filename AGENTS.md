@@ -50,7 +50,12 @@ All changes MUST satisfy these invariants:
    - When `LAYOUT_ENGINE_URL` is configured, screen composition queries `GET <baseURL>/api/v1/screens/<slug>` forwarding targeting headers (`X-Tenant-ID`, `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`) and automatically falls back to standalone vertical rendering on `404`, timeout, or network errors.
 6. **Concurrency Safety & Race-Free State**:
    - All in-memory stateful stores across verticals (orders, bookings, swipe decks/matches, RFQ records) MUST guard concurrent access with `sync.RWMutex` (or atomic primitives) and pass `go test -count=1 -race ./...` cleanly.
-7. **Security, CI & Brand/Path Hygiene**:
+   - Every growing in-memory list MUST be bounded with `internal/verticals/recordcap` (`Append`, or `AppendEvict` when a map indexes the list); keep totals that must not plateau in a separate counter.
+   - Order quantities and money from requests MUST be bounded before arithmetic (`domain.ExpressOrderRequest.ValidateQuantities` / `LineTotals`, Pay's `transferCents`), rejecting NaN, Inf, negative and oversized values.
+7. **Identity & Startup Safety**:
+   - With JWT claims, push and inbox identity and the screen tenant come only from the token; never fall back to `X-Tenant-ID` / `X-User-ID` or the demo user for an authenticated request.
+   - Misconfiguration MUST fail startup, not degrade silently: `JWT_ISSUER` / `JWT_AUDIENCE` without `JWT_SECRET`, a short `JWT_SECRET`, and an unreachable `DATABASE_URL` (checked with `pool.Ping`) all stop `buildServer`.
+8. **Security, CI & Brand/Path Hygiene**:
    - Never use third-party competitor brand names or machine-specific filesystem paths anywhere in code, docs, scripts, or workflows.
    - Use strictly Abeta showcase brands (`Abeta Fresh`, `Abeta Bites`, `Abeta Pulse`, `Abeta Mart`, `Abeta Spark`, `Abeta Trade`, `Abeta Pay`) and `abeta-dev` / `Abeta-dev`.
    - Always anchor `/sdui-bff` in `.gitignore` so `cmd/sdui-bff/` is never ignored.
