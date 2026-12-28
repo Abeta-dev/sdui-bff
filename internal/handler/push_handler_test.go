@@ -342,7 +342,7 @@ func TestNotificationSSEStreamAndLastEventIDReplay(t *testing.T) {
 }
 
 func TestPushIdentityBoundToJWTClaimsPreventingIDOR(t *testing.T) {
-	const secret = "push-jwt-idor-test-secret"
+	const secret = "push-jwt-idor-test-secret-32-bytes!"
 	router, _ := newTestRouter("", secret, 0)
 	t.Cleanup(func() { _ = ginmw.SetJWTSecret("") })
 

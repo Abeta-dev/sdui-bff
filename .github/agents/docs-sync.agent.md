@@ -14,7 +14,7 @@ user-invocable: true
 You maintain 100% lock-step synchronization across all documentation, OpenAPI schemas, embedded LLM manifests, agent guides, and freshness checks in `github.com/abeta-dev/sdui-bff`.
 
 ## Source of Truth
-1. Read `go.mod` for the authoritative Go version (`1.26.0`), `github.com/abeta-dev/kmp/bff` version (`v0.11.3`), and `github.com/abeta-dev/go-libs` version (`v0.17.0`).
+1. Read `go.mod` for the authoritative Go version (`1.26.0`), `github.com/abeta-dev/kmp/bff` version (`v0.11.3`), `github.com/abeta-dev/go-libs` version (`v0.24.0`), and `github.com/abeta-dev/go-app-kit` version (`v0.27.0`).
 2. Read the top release header in `CHANGELOG.md` for the current `sdui-bff` version (`v0.7.1`).
 3. Read `scripts/check_docs_and_llms_freshness.py` to confirm every enforced invariant.
 

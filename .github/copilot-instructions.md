@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `abeta-dev/sdui-bff`
 
-This repository is **Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.7.1`), a standalone **Go `1.26.0`** Clean Architecture Backend-for-Frontend powering **7 stateful SDUI verticals** plus multi-platform Web Push/FCM & durable Notification Inbox/SSE (`github.com/abeta-dev/go-app-kit@v0.18.0`) for `Abeta-dev/kmp` and `@abeta.dev/push` with optional dynamic CMS hydration from `Abeta-dev/layout-engine`.
+This repository is **Abeta SDUI Domain BFF** (`github.com/abeta-dev/sdui-bff`, `v0.7.1`), a standalone **Go `1.26.0`** Clean Architecture Backend-for-Frontend powering **7 stateful SDUI verticals** plus multi-platform Web Push/FCM & durable Notification Inbox/SSE (`github.com/abeta-dev/go-app-kit@v0.27.0`) for `Abeta-dev/kmp` and `@abeta.dev/push` with optional dynamic CMS hydration from `Abeta-dev/layout-engine`.
 
 ---
 
@@ -34,7 +34,7 @@ Path-scoped rules live in [`.github/instructions/`](instructions/):
    - Reuse typed wire contracts directly from `github.com/abeta-dev/kmp/bff@v0.11.3` (`pkg/sdui/{actions,analytics,atoms,molecules,server,snippets,theming}`): **29 Wire Atoms / 31 Compose UI Atoms**, **23 canonical SnippetTypes** (including sticky `search_bar`, `swipe_deck`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, `composed_block`, `custom_slot`, `graph_canvas` across **36 `ComposedNodeKind`s**), Express Quick-Commerce `molecules`, **18 ActionTypes**, **7 ambient `MotionLoopEffect`s**, and `FloatingCartSpec` Free-Delivery threshold docks.
    - `internal/usecase/composer.go` MUST normalize every returned `PageResponse` through `snippets.EnsureComponentIDs(&page)`.
    - **String-Only Tracking Rule**: Every `TrackingContract.properties` map MUST use `map[string]string` (string values only) to match Kotlin `kotlinx.serialization` `Map<String, String>`.
-   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.17.0` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`) and return structured `follow_up_actions` on mutations.
+   - Wrap all `/api/v1/*` JSON responses in `github.com/abeta-dev/go-libs@v0.24.0` `ginmw.Envelope` (`ginmw.RespondSuccess`, `ginmw.RespondError`, `ginmw.RespondErrorWithDetail`) and return structured `follow_up_actions` on mutations.
 4. **Dual-Mode Standalone & Layout Engine Hydration**:
    - When `LAYOUT_ENGINE_URL` is unset, `sdui-bff` starts cleanly on `:8085` with zero external dependencies (`X-SDUI-Source: standalone`).
    - When configured, `internal/infra/layoutclient.Client` enforces bounded timeouts (`5s` screen fetch, `1.5s` health), a `4 MiB` response cap, forwards targeting headers (`X-Tenant-ID`, `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`), and degrades gracefully to `standalone-fallback` on errors or `404`.
