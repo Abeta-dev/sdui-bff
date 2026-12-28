@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/pagekit"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
@@ -394,22 +395,14 @@ func (m *Module) renderSupplier(req domain.ScreenRequest) snippets.PageResponse 
 		}
 	}
 
-	toolbarTitle := atoms.NewText(supplier.Name, theming.TypographyTitleMedium, theming.ColorTextPrimary)
-	toolbarSub := atoms.NewText(supplier.City+" · MOQ & RFQ", theming.TypographyBodySmall, theming.ColorTextSecondary)
-
-	return snippets.NewPage(screenSupplier, supplier.Name+" · Abeta Trade").
-		WithToolbar(snippets.ToolbarSpec{
-			Title:          &toolbarTitle,
-			Subtitle:       &toolbarSub,
-			NavigationIcon: &backIcon,
-			BgColor:        atoms.ColorRef(theming.ColorSurfacePrimary),
-		}).
-		WithAdaptiveLayout(snippets.AdaptivePageSpec{
-			LayoutMode:          snippets.LayoutModeCentered,
-			MaxWidthDp:          atoms.IntPtr(960),
-			SplitPaneEnabled:    true,
-			SecondarySnippetIDs: []string{"trade_rfq_form_snippet"},
-		}).
+	return pagekit.NewDetailPage(pagekit.DetailPageSpec{
+		PageID:      screenSupplier,
+		PageTitle:   supplier.Name + " · Abeta Trade",
+		Title:       supplier.Name,
+		Subtitle:    supplier.City + " · MOQ & RFQ",
+		BackIcon:    backIcon,
+		SecondaryID: "trade_rfq_form_snippet",
+	}).
 		AddSnippets(pageSnippets...).
 		WithTracking("supplier_viewed", map[string]string{
 			"vertical":     verticalID,

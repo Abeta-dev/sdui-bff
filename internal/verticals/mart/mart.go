@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/pagekit"
 	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
@@ -109,13 +110,8 @@ func (m *Module) PlaceOrder(ctx context.Context, req domain.ExpressOrderRequest)
 	if err := ctx.Err(); err != nil {
 		return domain.ActionResult{}, err
 	}
-	if req.ItemCount < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: item_count cannot be negative", domain.ErrInvalidInput)
-	}
-	for sku, qty := range req.Items {
-		if qty < 0 {
-			return domain.ActionResult{}, fmt.Errorf("%w: negative quantity for sku %q", domain.ErrInvalidInput, sku)
-		}
+	if err := req.ValidateQuantities("sku"); err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	m.mu.Lock()
@@ -383,22 +379,14 @@ func (m *Module) renderProductDetail(req domain.ScreenRequest) snippets.PageResp
 		)
 	}
 
-	toolbarTitle := atoms.NewText(prod.Title, theming.TypographyTitleMedium, theming.ColorTextPrimary)
-	toolbarSub := atoms.NewText(strings.ToUpper(prod.Category)+" · Abeta Mart", theming.TypographyBodySmall, theming.ColorTextSecondary)
-
-	return snippets.NewPage(screenDetail, prod.Title+" · Abeta Mart").
-		WithToolbar(snippets.ToolbarSpec{
-			Title:          &toolbarTitle,
-			Subtitle:       &toolbarSub,
-			NavigationIcon: &backIcon,
-			BgColor:        atoms.ColorRef(theming.ColorSurfacePrimary),
-		}).
-		WithAdaptiveLayout(snippets.AdaptivePageSpec{
-			LayoutMode:          snippets.LayoutModeCentered,
-			MaxWidthDp:          atoms.IntPtr(960),
-			SplitPaneEnabled:    true,
-			SecondarySnippetIDs: []string{"mart_reviews_accordion"},
-		}).
+	return pagekit.NewDetailPage(pagekit.DetailPageSpec{
+		PageID:      screenDetail,
+		PageTitle:   prod.Title + " · Abeta Mart",
+		Title:       prod.Title,
+		Subtitle:    strings.ToUpper(prod.Category) + " · Abeta Mart",
+		BackIcon:    backIcon,
+		SecondaryID: "mart_reviews_accordion",
+	}).
 		AddSnippets(heroCard, buildPriceRatingHighlightBlock(prod), specsAcc.Build(), reviewsAcc.Build()).
 		WithTracking("product_detail_viewed", map[string]string{
 			"vertical": verticalID,

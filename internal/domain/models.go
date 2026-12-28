@@ -5,6 +5,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/actions"
@@ -80,6 +81,20 @@ type ExpressOrderRequest struct {
 	Notes     string         `json:"notes,omitempty"`
 	ItemCount int            `json:"item_count,omitempty"`
 	TotalUSD  float64        `json:"total_usd,omitempty"`
+}
+
+// ValidateQuantities rejects a negative item_count or a negative quantity for
+// any item. itemNoun names an item in the error, such as "sku" or "dish".
+func (r ExpressOrderRequest) ValidateQuantities(itemNoun string) error {
+	if r.ItemCount < 0 {
+		return fmt.Errorf("%w: item_count cannot be negative", ErrInvalidInput)
+	}
+	for id, qty := range r.Items {
+		if qty < 0 {
+			return fmt.Errorf("%w: negative quantity for %s %q", ErrInvalidInput, itemNoun, id)
+		}
+	}
+	return nil
 }
 
 // BookingRequest represents an event/movie/dining ticket reservation for Abeta Pulse.

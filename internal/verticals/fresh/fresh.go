@@ -226,13 +226,8 @@ func (m *Module) PlaceExpressOrder(ctx context.Context, req domain.ExpressOrderR
 	if err := ctx.Err(); err != nil {
 		return domain.ActionResult{}, err
 	}
-	if req.ItemCount < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: item_count cannot be negative", domain.ErrInvalidInput)
-	}
-	for sku, qty := range req.Items {
-		if qty < 0 {
-			return domain.ActionResult{}, fmt.Errorf("%w: negative quantity for sku %q", domain.ErrInvalidInput, sku)
-		}
+	if err := req.ValidateQuantities("sku"); err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	m.mu.Lock()
