@@ -85,6 +85,8 @@ def main() -> int:
         "go-libs@v0.4.0",
         "go-libs@v0.7.1",
         "go-libs@v0.8.1",
+        "go-libs@v0.17.0",
+        "go-app-kit@v0.18.0",
         "21 canonical",
         "21 snippet",
         "6-App Live Showcase",

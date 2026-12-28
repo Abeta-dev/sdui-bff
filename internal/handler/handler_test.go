@@ -141,8 +141,8 @@ func TestOpsAndDocsEndpoints(t *testing.T) {
 		for _, token := range []string{
 			"(v0.7.1)",
 			"github.com/abeta-dev/kmp/bff@v0.11.3",
-			"go-libs@v0.17.0",
-			"go-app-kit@v0.18.0",
+			"go-libs@v0.24.0",
+			"go-app-kit@v0.27.0",
 			"29 Wire Atoms",
 			"31 Compose UI Atoms",
 			"36 ComposedNodeKinds",
@@ -556,7 +556,7 @@ func TestLayoutEngineIntegratedMode(t *testing.T) {
 
 func TestOptionalAuthAndRateLimiting(t *testing.T) {
 	// Not parallel because ginmw.SetJWTSecret updates package-level auth secret.
-	secret := "test-sdui-bff-jwt-secret"
+	secret := "test-sdui-bff-jwt-secret-32-bytes!"
 	t.Cleanup(func() { _ = ginmw.SetJWTSecret("") })
 
 	router, _ := newTestRouter("", secret, 1)
