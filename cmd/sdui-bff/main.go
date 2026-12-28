@@ -18,6 +18,7 @@ import (
 	outboxpgstore "github.com/abeta-dev/go-app-kit/outbox/pgstore"
 	"github.com/abeta-dev/go-libs/env"
 	"github.com/abeta-dev/go-libs/fieldcrypto"
+	"github.com/abeta-dev/go-libs/ginmw"
 	"github.com/abeta-dev/go-libs/logger"
 	"github.com/abeta-dev/go-libs/shutdown"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
@@ -175,10 +176,16 @@ func initPGPushStore(cfg appConfig, log *slog.Logger) (domain.PushInboxStore, no
 		return nil, nil, nil, fmt.Errorf("DATABASE_URL is set but PUSH_ENCRYPTION_KEY is shorter than %d bytes", fieldcrypto.MinKeyLength)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	pool, poolErr := pgxpool.New(ctx, cfg.DatabaseURL)
-	cancel()
 	if poolErr != nil {
 		return nil, nil, nil, fmt.Errorf("postgres pool init: %w", poolErr)
+	}
+	// pgxpool.New only parses the DSN; Ping opens a connection, so an
+	// unreachable or misconfigured database fails startup here.
+	if pingErr := pool.Ping(ctx); pingErr != nil {
+		pool.Close()
+		return nil, nil, nil, fmt.Errorf("postgres ping: %w", pingErr)
 	}
 
 	keyring, krErr := fieldcrypto.NewKeyring([]byte(cfg.PushEncryptionKey), fieldcrypto.WithInfo("sdui-bff:push"))
@@ -240,15 +247,39 @@ func initPushSubsystem(cfg appConfig, log *slog.Logger) (*usecase.PushService, *
 		APNSPrivateKeyPEM: cfg.APNSPrivateKeyPEM,
 		APNSSandbox:       cfg.APNSSandbox,
 	})
-	if err != nil {
+	// Assign through the interface only when the engine exists: a nil
+	// *DeliveryEngine stored in the interface would be non-nil and panic.
+	var delivery domain.PushDeliveryEngine
+	if err != nil || deliveryEngine == nil {
 		log.Warn("push delivery engine initialized in inbox-only mode", slog.Any("error", err))
+	} else {
+		delivery = deliveryEngine
 	}
-	return usecase.NewPushService(pushInboxStore, deliveryEngine, sseBroadcaster), sseBroadcaster, pgPool, nil
+	return usecase.NewPushService(pushInboxStore, delivery, sseBroadcaster), sseBroadcaster, pgPool, nil
+}
+
+// validateAuthConfig fails fast on JWT settings that would otherwise boot a
+// server that is either open (issuer or audience set without a secret) or
+// rejects every authenticated request (a secret below the minimum length).
+func validateAuthConfig(cfg appConfig) error {
+	if cfg.JWTSecret == "" {
+		if cfg.JWTIssuer != "" || cfg.JWTAudience != "" {
+			return errors.New("JWT_ISSUER or JWT_AUDIENCE is set but JWT_SECRET is empty, so auth would be off; set JWT_SECRET or unset both")
+		}
+		return nil
+	}
+	if len(cfg.JWTSecret) < ginmw.MinJWTSecretBytes {
+		return fmt.Errorf("JWT_SECRET is shorter than %d bytes", ginmw.MinJWTSecretBytes)
+	}
+	return nil
 }
 
 func buildServer(cfg appConfig, log *slog.Logger) (*http.Server, error) {
 	if log == nil {
 		log = logger.Default()
+	}
+	if err := validateAuthConfig(cfg); err != nil {
+		return nil, err
 	}
 	gin.SetMode(cfg.GinMode)
 
@@ -291,6 +322,7 @@ func buildServer(cfg appConfig, log *slog.Logger) (*http.Server, error) {
 		AllowHeaderIdentity: cfg.AllowHeaderIdentity,
 		JWTIssuer:           cfg.JWTIssuer,
 		JWTAudience:         cfg.JWTAudience,
+		DBHealthCheck:       dbHealthCheck(pgPool),
 	})
 
 	protocols := new(http.Protocols)
@@ -314,6 +346,19 @@ func buildServer(cfg appConfig, log *slog.Logger) (*http.Server, error) {
 		}
 	})
 	return srv, nil
+}
+
+// dbHealthCheck returns a /readyz check that pings pool, or nil when push
+// storage runs in memory.
+func dbHealthCheck(pool *pgxpool.Pool) func(context.Context) error {
+	if pool == nil {
+		return nil
+	}
+	return func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		return pool.Ping(ctx)
+	}
 }
 
 func run() error {

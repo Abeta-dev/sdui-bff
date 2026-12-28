@@ -42,7 +42,6 @@ func TestLoadConfig_DefaultsAndOverrides(t *testing.T) {
 	t.Setenv("JWT_SECRET", "cmd-test-secret")
 	t.Setenv("RATE_LIMIT_RPS", "75.5")
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://studio.abeta.dev, https://app.abeta.dev")
-	t.Cleanup(func() { _ = ginmw.SetJWTSecret("") })
 
 	cfg := loadConfig()
 	if cfg.Port != "9095" || cfg.Addr != ":9095" || cfg.GinMode != gin.TestMode || cfg.LogLevel != "debug" {
@@ -262,5 +261,85 @@ func TestLoadConfigReadsSecuritySwitches(t *testing.T) {
 	cfg = loadConfig()
 	if cfg.AllowHeaderIdentity || cfg.PushAllowMemoryFallback {
 		t.Fatalf("switches should default off: %+v", cfg)
+	}
+}
+
+func TestBuildServerFailsOnUnreachableDatabaseWithValidKey(t *testing.T) {
+	quiet := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	cfg := appConfig{
+		Addr:              ":0",
+		GinMode:           "test",
+		DatabaseURL:       "postgres://user:pass@127.0.0.1:1/db?connect_timeout=2",
+		PushEncryptionKey: strings.Repeat("k", 32),
+		PushAutoMigrate:   false,
+	}
+	srv, err := buildServer(cfg, quiet)
+	if err == nil || srv != nil {
+		t.Fatalf("buildServer with an unreachable database = (%v, %v), want an error", srv, err)
+	}
+	if !strings.Contains(err.Error(), "postgres ping") || !strings.Contains(err.Error(), "PUSH_ALLOW_MEMORY_FALLBACK") {
+		t.Fatalf("error should report the failed ping and name the fallback switch: %v", err)
+	}
+
+	cfg.PushAllowMemoryFallback = true
+	if srv, err := buildServer(cfg, quiet); err != nil || srv == nil {
+		t.Fatalf("buildServer with PUSH_ALLOW_MEMORY_FALLBACK = (%v, %v), want a server", srv, err)
+	}
+}
+
+func TestValidateAuthConfig(t *testing.T) {
+	long := strings.Repeat("s", ginmw.MinJWTSecretBytes)
+	for _, tc := range []struct {
+		name    string
+		cfg     appConfig
+		wantErr string
+	}{
+		{"auth off", appConfig{}, ""},
+		{"valid secret", appConfig{JWTSecret: long, JWTIssuer: "https://auth.abeta.dev", JWTAudience: "sdui-bff"}, ""},
+		{"issuer without secret", appConfig{JWTIssuer: "https://auth.abeta.dev"}, "JWT_SECRET is empty"},
+		{"audience without secret", appConfig{JWTAudience: "sdui-bff"}, "JWT_SECRET is empty"},
+		{"short secret", appConfig{JWTSecret: long[1:]}, "shorter than"},
+	} {
+		err := validateAuthConfig(tc.cfg)
+		switch {
+		case tc.wantErr == "" && err != nil:
+			t.Errorf("%s: unexpected error %v", tc.name, err)
+		case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+			t.Errorf("%s: error %v, want one containing %q", tc.name, err, tc.wantErr)
+		}
+	}
+
+	quiet := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	if srv, err := buildServer(appConfig{GinMode: "test", JWTSecret: "too-short"}, quiet); err == nil || srv != nil {
+		t.Fatalf("buildServer with a short JWT_SECRET = (%v, %v), want an error", srv, err)
+	}
+}
+
+func TestLoadConfigReadsJWTIssuerAndAudience(t *testing.T) {
+	t.Setenv("JWT_ISSUER", " https://auth.abeta.dev ")
+	t.Setenv("JWT_AUDIENCE", "sdui-bff")
+	cfg := loadConfig()
+	if cfg.JWTIssuer != "https://auth.abeta.dev" || cfg.JWTAudience != "sdui-bff" {
+		t.Fatalf("issuer/audience not read: %q %q", cfg.JWTIssuer, cfg.JWTAudience)
+	}
+}
+
+func TestInboxOnlyModeServesPushConfig(t *testing.T) {
+	// Invalid VAPID keys make NewDeliveryEngine fail, so push runs inbox-only.
+	cfg := appConfig{GinMode: "test", VAPIDPublicKey: "not-a-key", VAPIDPrivateKey: "not-a-key"}
+	srv, err := buildServer(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("buildServer: %v", err)
+	}
+	w := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/push/config", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/push/config in inbox-only mode = %d, want 200: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestDBHealthCheckNilWithoutPool(t *testing.T) {
+	if dbHealthCheck(nil) != nil {
+		t.Fatal("dbHealthCheck(nil) should be nil so /readyz skips the database")
 	}
 }
