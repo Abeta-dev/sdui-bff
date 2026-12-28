@@ -21,7 +21,13 @@ const (
 	defaultPushUserID   = "demo-user"
 )
 
-func resolvePushIdentity(c *gin.Context) (tenantID, userID string) {
+// resolvePushIdentity returns the tenant and user that push and inbox calls act
+// for. Signed JWT claims always win. Without them, the X-Tenant-ID and X-User-ID
+// headers are honoured only when Dependencies.AllowHeaderIdentity is set (local
+// demos and tests); otherwise every unauthenticated caller shares the demo
+// identity, so nobody can read or act on another user's inbox or devices by
+// setting a header.
+func (h *bffHandler) resolvePushIdentity(c *gin.Context) (tenantID, userID string) {
 	// When JWT AuthMiddleware is active, bind identity strictly to signed token claims to prevent IDOR.
 	if claims := ginmw.GetClaims(c); claims != nil {
 		if claims.TenantID != uuid.Nil {
@@ -34,14 +40,15 @@ func resolvePushIdentity(c *gin.Context) (tenantID, userID string) {
 		}
 	}
 
-	if tenantID == "" {
+	headerIdentity := h.deps.AllowHeaderIdentity
+	if tenantID == "" && headerIdentity {
 		tenantID = strings.TrimSpace(c.GetHeader("X-Tenant-ID"))
 	}
 	if tenantID == "" {
 		tenantID = defaultPushTenantID
 	}
 
-	if userID == "" {
+	if userID == "" && headerIdentity {
 		userID = strings.TrimSpace(c.GetHeader("X-User-ID"))
 	}
 	if userID == "" {
@@ -64,7 +71,7 @@ func (h *bffHandler) listPushDevices(c *gin.Context) {
 		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	devices, err := h.deps.Push.ListDevices(c.Request.Context(), tenantID, userID)
 	if err != nil {
 		respondDomainError(c, err)
@@ -83,7 +90,7 @@ func (h *bffHandler) registerPushDevice(c *gin.Context) {
 		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid push device payload", err.Error())
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	rec, err := h.deps.Push.RegisterDevice(c.Request.Context(), tenantID, userID, req)
 	if err != nil {
 		respondDomainError(c, err)
@@ -97,7 +104,7 @@ func (h *bffHandler) revokePushDevice(c *gin.Context) {
 		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	deviceID := c.Param("deviceId")
 	if err := h.deps.Push.RevokeDevice(c.Request.Context(), tenantID, userID, deviceID); err != nil {
 		respondDomainError(c, err)
@@ -111,7 +118,7 @@ func (h *bffHandler) getPushPreferences(c *gin.Context) {
 		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	prefs, err := h.deps.Push.GetPreferences(c.Request.Context(), tenantID, userID)
 	if err != nil {
 		respondDomainError(c, err)
@@ -130,7 +137,7 @@ func (h *bffHandler) updatePushPreferences(c *gin.Context) {
 		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid push preferences payload", err.Error())
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	prefs, err := h.deps.Push.UpdatePreferences(c.Request.Context(), tenantID, userID, req)
 	if err != nil {
 		respondDomainError(c, err)
@@ -144,7 +151,7 @@ func (h *bffHandler) listNotifications(c *gin.Context) {
 		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	unreadOnly := strings.EqualFold(strings.TrimSpace(c.Query("unread_only")), "true")
 	limit := 50
 	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
@@ -173,7 +180,7 @@ func (h *bffHandler) markNotificationsRead(c *gin.Context) {
 		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid mark-read payload", err.Error())
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	res, err := h.deps.Push.MarkRead(c.Request.Context(), tenantID, userID, req)
 	if err != nil {
 		respondDomainError(c, err)
@@ -192,7 +199,7 @@ func (h *bffHandler) recordPushReceipt(c *gin.Context) {
 		ginmw.RespondErrorWithDetail(c, http.StatusBadRequest, "VALIDATION_ERROR", "invalid push receipt payload", err.Error())
 		return
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	rec, err := h.deps.Push.RecordReceipt(c.Request.Context(), tenantID, userID, req)
 	if err != nil {
 		respondDomainError(c, err)
@@ -204,6 +211,12 @@ func (h *bffHandler) recordPushReceipt(c *gin.Context) {
 func (h *bffHandler) sendTestPush(c *gin.Context) {
 	if h.deps.Push == nil {
 		ginmw.RespondError(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "push service unavailable")
+		return
+	}
+	// A test push reaches real devices, so it needs a signed identity unless
+	// header identity was enabled explicitly for a local demo.
+	if ginmw.GetClaims(c) == nil && !h.deps.AllowHeaderIdentity {
+		ginmw.RespondError(c, http.StatusForbidden, "FORBIDDEN", "test push requires JWT authentication (set JWT_SECRET)")
 		return
 	}
 	var req domain.SendNotificationRequest
@@ -219,7 +232,7 @@ func (h *bffHandler) sendTestPush(c *gin.Context) {
 	if strings.TrimSpace(req.Category) == "" {
 		req.Category = "orders"
 	}
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	summary, err := h.deps.Push.SendNotification(c.Request.Context(), tenantID, userID, req)
 	if err != nil {
 		respondDomainError(c, err)
@@ -234,7 +247,7 @@ func (h *bffHandler) streamNotifications(c *gin.Context) {
 		return
 	}
 
-	tenantID, userID := resolvePushIdentity(c)
+	tenantID, userID := h.resolvePushIdentity(c)
 	sub, err := h.deps.NotificationHub.Subscribe(pushstore.StreamKey(tenantID, userID))
 	if err != nil {
 		if errors.Is(err, sse.ErrTooManyStreams) {

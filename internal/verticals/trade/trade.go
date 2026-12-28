@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -137,7 +138,7 @@ func (m *Module) SubmitRFQ(ctx context.Context, req domain.RFQRequest) (domain.A
 		Status:       "submitted",
 		CreatedAt:    time.Now().UTC(),
 	}
-	m.rfqs = append(m.rfqs, rec)
+	m.rfqs = recordcap.Append(m.rfqs, rec)
 	rfqCount := len(m.rfqs)
 	m.mu.Unlock()
 

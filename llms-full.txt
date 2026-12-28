@@ -127,7 +127,7 @@ type AnalyticsService interface {
 ### HTTP Transport, Envelope & Middleware (`internal/handler`)
 - Global middleware order: `ginmw.RequestID()` -> `ginmw.Recovery()` -> `ginmw.SecurityHeaders("abeta-sdui-bff")` -> `ginmw.CORS()` -> `ginmw.LimitBodyDefault()` -> optional `ginmw.RateLimitWithLimiter()` (`RATE_LIMIT_RPS > 0`) -> `CompressionMiddleware()` (Brotli `br` preferred over `gzip`, `Vary: Accept-Encoding`).
 - `ETagMiddleware()` applies to `GET /openapi.json`, `GET /api/v1/apps`, `GET /api/v1/screens`, and `GET /api/v1/screens/:screenId`: computes SHA-256 ETag (`W/` weakened when compressed), sets `Cache-Control: public, max-age=30`, returns `304 Not Modified` on `If-None-Match`.
-- Optional HS256 JWT bearer auth (`JWT_SECRET`) protects `/api/v1/*` via `ginmw.AuthMiddleware()`.
+- Optional HS256 JWT bearer auth (`JWT_SECRET`, plus `JWT_ISSUER` / `JWT_AUDIENCE` checks when set) protects `/api/v1/*` via `ginmw.AuthMiddleware(ginmw.WithJWTSecret(...))`. Without it, push and inbox calls share one demo identity (`X-Tenant-ID` / `X-User-ID` are honoured only with `ALLOW_HEADER_IDENTITY=true`) and `POST /api/v1/push/test` returns 403.
 - Server enables `HTTP/1.1`, unencrypted `h2c`, and TLS `HTTP/2` via Go `http.Server.Protocols`.
 - All `/api/v1/*` JSON responses use `github.com/abeta-dev/go-libs@v0.24.0` `ginmw.Envelope`:
   - Success: `{"success": true, "data": <payload>}`
@@ -251,7 +251,10 @@ type AnalyticsService interface {
 | `GIN_MODE` | `release` | Gin runtime mode (`release`, `debug`, `test`) |
 | `LOG_LEVEL` | `info` | JSON slog level (`debug`, `info`, `warn`, `error`) |
 | `LAYOUT_ENGINE_URL` | *(empty)* | Optional `Abeta-dev/layout-engine` base URL (e.g., `http://localhost:8090`) |
-| `JWT_SECRET` | *(empty)* | Optional HS256 secret enabling bearer JWT auth on `/api/v1/*` |
+| `JWT_SECRET` | *(empty)* | Optional HS256 secret (32+ bytes) enabling bearer JWT auth on `/api/v1/*` |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | *(empty)* | Require matching `iss` / `aud` claims when set |
+| `ALLOW_HEADER_IDENTITY` | `false` | Local demos only: honour `X-Tenant-ID` / `X-User-ID` on unauthenticated push and inbox calls |
+| `PUSH_ALLOW_MEMORY_FALLBACK` | `false` | Keep serving with in-memory push storage when `DATABASE_URL` is set but unusable (otherwise startup fails) |
 | `RATE_LIMIT_RPS` | `0` | Optional global token-bucket rate limit (`0` disables throttling) |
 | `CORS_ALLOWED_ORIGINS` | `*` | Comma-separated allowed CORS origins |
 | `HTTP_READ_TIMEOUT` / `HTTP_WRITE_TIMEOUT` / `HTTP_IDLE_TIMEOUT` / `SHUTDOWN_TIMEOUT` | `10s` / `15s` / `60s` / `10s` | HTTP server & graceful shutdown timeouts |

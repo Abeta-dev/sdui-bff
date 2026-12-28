@@ -222,8 +222,21 @@ Copy [.env.example](.env.example) to `.env` for local overrides:
 | `GIN_MODE` | `release` | Gin mode (`release`, `debug`, `test`) |
 | `LAYOUT_ENGINE_URL` | *(empty)* | Optional `Abeta-dev/layout-engine` base URL (e.g. `http://localhost:8090`) |
 | `LOG_LEVEL` | `info` | Structured log verbosity (`debug`, `info`, `warn`, `error`) |
-| `JWT_SECRET` | *(empty)* | Optional HS256 JWT secret enabling bearer auth middleware when set |
+| `HTTP_ADDR` | `:$PORT` | Full listen address; overrides `PORT` |
+| `JWT_SECRET` | *(empty)* | HS256 JWT secret (32+ bytes) that turns on bearer auth for `/api/v1`. Without it every caller shares one demo identity and `POST /api/v1/push/test` returns 403 |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | *(empty)* | When set with `JWT_SECRET`, tokens must carry a matching `iss` claim / `aud` entry |
+| `ALLOW_HEADER_IDENTITY` | `false` | Local demos only: lets unauthenticated push and inbox calls choose their tenant and user with `X-Tenant-ID` / `X-User-ID`. Anyone could then act as any user |
 | `RATE_LIMIT_RPS` | `0` | Optional global rate limit (requests/sec); `0` disables throttling |
+| `CORS_ALLOWED_ORIGINS` | `*` | Comma-separated allowed origins; set your app origins in production |
+| `HTTP_READ_TIMEOUT` / `HTTP_WRITE_TIMEOUT` / `HTTP_IDLE_TIMEOUT` | `10s` / `15s` / `60s` | Server timeouts |
+| `SHUTDOWN_TIMEOUT` | `10s` | Graceful shutdown budget |
+| `DATABASE_URL` | *(empty)* | Postgres URL for durable push devices and inbox; when set, startup fails if the store can't be used |
+| `PUSH_ENCRYPTION_KEY` | *(empty)* | Required with `DATABASE_URL`: key (32+ bytes) that encrypts stored push secrets |
+| `PUSH_AUTO_MIGRATE` | `false` | Apply the push schema on startup; a failed migration stops startup |
+| `PUSH_ALLOW_MEMORY_FALLBACK` | `false` | Keep serving with in-memory push storage when `DATABASE_URL` is set but unusable |
+| `PUSH_VAPID_SUBJECT` / `PUSH_VAPID_PUBLIC_KEY` / `PUSH_VAPID_PRIVATE_KEY` | *(empty)* | Web Push (VAPID) credentials |
+| `FCM_PROJECT_ID` / `FCM_CLIENT_EMAIL` / `FCM_PRIVATE_KEY_PEM` | *(empty)* | Firebase Cloud Messaging HTTP v1 credentials |
+| `APNS_TEAM_ID` / `APNS_KEY_ID` / `APNS_BUNDLE_ID` / `APNS_PRIVATE_KEY_PEM` / `APNS_SANDBOX` | *(empty)* / `false` | Apple Push (.p8 token) credentials |
 
 ---
 

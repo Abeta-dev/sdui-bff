@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -122,7 +123,7 @@ func (m *Module) PlaceOrder(ctx context.Context, req domain.ExpressOrderRequest)
 	m.orderCount++
 	orderID := fmt.Sprintf("MRT-%04d", m.orderSeq)
 	itemCount, totalUSD := m.summarizeOrderLocked(req)
-	m.orders = append(m.orders, martOrderRecord{
+	m.orders = recordcap.Append(m.orders, martOrderRecord{
 		OrderID:   orderID,
 		ItemCount: itemCount,
 		TotalUSD:  totalUSD,

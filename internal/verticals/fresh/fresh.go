@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -243,7 +244,7 @@ func (m *Module) PlaceExpressOrder(ctx context.Context, req domain.ExpressOrderR
 	if address == "" {
 		address = defaultCity + " Express Hub"
 	}
-	m.recentOrders = append(m.recentOrders, expressOrderRecord{
+	m.recentOrders = recordcap.Append(m.recentOrders, expressOrderRecord{
 		OrderID:   orderID,
 		ItemCount: itemCount,
 		TotalUSD:  totalUSD,

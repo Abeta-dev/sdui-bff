@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Security
+- **Breaking:** push and inbox calls no longer take their tenant and user from `X-Tenant-ID` / `X-User-ID` unless `ALLOW_HEADER_IDENTITY=true`. Without `JWT_SECRET`, every caller now shares the demo identity, so nobody can read another user's inbox or manage their devices by setting a header, and `POST /api/v1/push/test` returns 403 because it reaches real devices.
+- Abeta Pay rejects a non-finite or oversized `amount_usd` before converting it to cents; `1e20` used to overflow to a negative amount that skipped both limits and returned "settled".
+- `GET /api/v1/screens/:screenId` now sends `Vary: X-City, X-Platform, X-User-Segment, X-Window-Class, X-Tenant-ID`, so a shared cache can't serve one tenant's or city's screen to another.
+- **Breaking:** when `DATABASE_URL` is set, startup fails if the Postgres push store can't be used (short `PUSH_ENCRYPTION_KEY`, pool, outbox or store errors, or a failed `PUSH_AUTO_MIGRATE`) instead of silently falling back to in-memory storage. `PUSH_ALLOW_MEMORY_FALLBACK=true` keeps the old fallback.
+- JWT auth keeps its secret in the router's middleware (`ginmw.WithJWTSecret`) instead of the deprecated global `ginmw.SetJWTSecret`, logs an error for a secret under 32 bytes, and checks `iss` / `aud` when `JWT_ISSUER` / `JWT_AUDIENCE` are set.
+- The API docs page loads Scalar from a pinned version (`@scalar/api-reference@1.89.0`) with a Subresource Integrity hash.
+- `docker-compose.yaml` publishes Postgres on `127.0.0.1` only and pins the layout-engine image to `0.5.4` instead of `latest`.
+
+### Fixed
+- A failing layout engine on proxied screens now returns `502 UPSTREAM_ERROR` instead of `404 NOT_FOUND`.
+- `/readyz` returns 503 when a configured layout engine can't be reached.
+- Each vertical keeps at most its 1,000 most recent orders, bookings, transfers or RFQs in memory, so a stream of requests can't grow memory without limit.
+
+### Documentation
+- README documents every environment variable; `render.yaml` now says 7 verticals, in-memory state and the optional `JWT_SECRET`.
+
 ## [0.7.2] - 2026-12-28
 
 ### Changed & Security

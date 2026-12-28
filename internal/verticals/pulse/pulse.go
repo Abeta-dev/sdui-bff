@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -154,7 +155,7 @@ func (m *Module) BookTickets(ctx context.Context, req domain.BookingRequest) (do
 		eventName = m.events[0].Title
 	}
 
-	m.bookings = append(m.bookings, bookingRecord{
+	m.bookings = recordcap.Append(m.bookings, bookingRecord{
 		BookingID: bookingID,
 		EventID:   eventID,
 		EventName: eventName,

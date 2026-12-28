@@ -1,6 +1,7 @@
 # One-click free hosting blueprint for Render (https://render.com)
-# Deploys both Abeta Dynamic Layout Engine (/studio) and Abeta SDUI Domain BFF (6 vertical apps + /docs)
-# on Render's $0/month free tier using embedded SQLite + live 6-tenant seeds.
+# Deploys the Abeta SDUI Domain BFF (7 vertical apps + /docs) on Render's free tier.
+# It runs standalone with in-memory state; set LAYOUT_ENGINE_URL to a deployed
+# layout-engine for CMS-managed layouts.
 services:
   - type: web
     name: abeta-sdui-bff
@@ -16,4 +17,8 @@ services:
       # Optional: set LAYOUT_ENGINE_URL to your deployed abeta-layout-engine HTTPS URL
       # to enable dynamic CMS-managed layouts with live standalone fallback.
       - key: LAYOUT_ENGINE_URL
+        sync: false
+      # Set JWT_SECRET (32+ bytes) to require signed tokens on /api/v1. Without it
+      # every caller shares one demo identity and test pushes are refused.
+      - key: JWT_SECRET
         sync: false

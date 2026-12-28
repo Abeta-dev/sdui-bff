@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/actions"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -170,11 +171,19 @@ func (m *Module) ExecuteTransfer(ctx context.Context, req domain.TransferRequest
 		return domain.ActionResult{}, fmt.Errorf("%w: recipient must be a valid @handle or email", domain.ErrInvalidInput)
 	}
 
+	if math.IsNaN(req.AmountUSD) || math.IsInf(req.AmountUSD, 0) {
+		return domain.ActionResult{}, fmt.Errorf("%w: transfer amount must be a finite number", domain.ErrInvalidInput)
+	}
 	if req.AmountUSD < 0 || req.AmountCents < 0 {
 		return domain.ActionResult{}, fmt.Errorf("%w: transfer amount cannot be negative", domain.ErrInvalidInput)
 	}
 	amountCents := req.AmountCents
 	if amountCents == 0 && req.AmountUSD > 0 {
+		// Check the limit in float space first: converting a huge float to int
+		// overflows to a negative amount that would slip past every limit.
+		if req.AmountUSD*100 > maxTransferCents {
+			return domain.ActionResult{}, fmt.Errorf("%w: instant transfer amount cannot exceed $2,500.00", domain.ErrInvalidInput)
+		}
 		amountCents = int(math.Round(req.AmountUSD * 100))
 	}
 	if amountCents == 0 {
@@ -253,7 +262,7 @@ func (m *Module) ExecuteTransfer(ctx context.Context, req domain.TransferRequest
 		Status:        status,
 		CreatedAt:     time.Now().UTC(),
 	}
-	m.transfers = append(m.transfers, rec)
+	m.transfers = recordcap.Append(m.transfers, rec)
 	balanceAfter := m.balanceCents
 	m.mu.Unlock()
 

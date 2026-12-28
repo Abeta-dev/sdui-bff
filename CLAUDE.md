@@ -18,7 +18,7 @@ Before editing code, load:
 ## Architecture & Invariants
 
 - **Clean Architecture Boundaries**:
-  - `cmd/sdui-bff`: Entrypoint, env configuration (`PORT=8085`, `LAYOUT_ENGINE_URL`, `JWT_SECRET`, `RATE_LIMIT_RPS`), `VerticalModule` registration, HTTP/2 + `h2c` server, graceful shutdown.
+  - `cmd/sdui-bff`: Entrypoint, env configuration (`PORT=8085`, `LAYOUT_ENGINE_URL`, `JWT_SECRET` / `JWT_ISSUER` / `JWT_AUDIENCE`, `ALLOW_HEADER_IDENTITY`, `RATE_LIMIT_RPS`, `DATABASE_URL` with fail-fast unless `PUSH_ALLOW_MEMORY_FALLBACK`), `VerticalModule` registration, HTTP/2 + `h2c` server, graceful shutdown.
   - `internal/domain`: Pure entities (`AppDescriptor`, `ScreenSummary`, `ScreenRequest`, `ActionExecuteRequest`, `ActionResult`, `ExpressOrderRequest`, `BookingRequest`, `SwipeRequest`, `SparkMatch`, `RFQRequest`, `RFQRecord`, `TransferRequest`, `CardControlRequest`, `TransferRecord`) and ports (`VerticalModule`, `LayoutEngineClient`, `ScreenComposer`, `ActionExecutor`, `AnalyticsStore`, `AnalyticsService`). Zero HTTP/Gin/infra/vertical imports (guarded by `internal/domain/arch_test.go`).
   - `internal/usecase`: `ScreenComposer` (Layout Engine hydration + OCP `VerticalModule` dispatch + deterministic `snippets.EnsureComponentIDs`), `ActionExecutor`, and `AnalyticsService` (`IngestBatch`, `Summary`).
   - `internal/handler`: Gin router, vertical endpoints, analytics endpoints (`POST /api/v1/analytics/events`, `GET /api/v1/analytics/summary`), Brotli/gzip compression, SHA-256 `ETag`, OpenAPI 3.1 (`/openapi.json`) & Scalar UI (`/docs`), `/healthz`, `/readyz`, `go-libs/ginmw` envelopes.

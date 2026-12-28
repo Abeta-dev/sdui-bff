@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -45,6 +46,7 @@ type Module struct {
 	mu            sync.RWMutex
 	restaurants   []restaurantSpec
 	orders        map[string]foodOrder
+	orderIDs      []string // insertion order, to drop the oldest beyond recordcap.MaxRecords
 	latestOrderID string
 	orderSeq      int
 }
@@ -162,6 +164,13 @@ func (m *Module) PlaceFoodOrder(ctx context.Context, req domain.ExpressOrderRequ
 		PlacedAt:       time.Now().UTC(),
 	}
 	m.orders[orderID] = order
+	m.orderIDs = append(m.orderIDs, orderID)
+	if over := len(m.orderIDs) - recordcap.MaxRecords; over > 0 {
+		for _, old := range m.orderIDs[:over] {
+			delete(m.orders, old)
+		}
+		m.orderIDs = append([]string(nil), m.orderIDs[over:]...)
+	}
 	m.latestOrderID = orderID
 	m.mu.Unlock()
 

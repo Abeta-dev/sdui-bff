@@ -45,9 +45,16 @@ type Dependencies struct {
 	Trade           *trade.Module
 	Pay             *pay.Module
 	JWTSecret       string
-	RateLimitRPS    float64
-	Logger          *slog.Logger
-	AllowedOrigins  []string
+	// JWTIssuer and JWTAudience, when set, require matching "iss" and "aud" claims.
+	JWTIssuer      string
+	JWTAudience    string
+	RateLimitRPS   float64
+	Logger         *slog.Logger
+	AllowedOrigins []string
+	// AllowHeaderIdentity lets unauthenticated push and inbox calls choose their
+	// tenant and user with X-Tenant-ID and X-User-ID. Leave it off outside local
+	// demos: anyone could then act as any user.
+	AllowHeaderIdentity bool
 }
 
 type bffHandler struct {
@@ -93,16 +100,26 @@ func NewRouter(deps Dependencies) *gin.Engine {
 
 	v1 := engine.Group("/api/v1")
 	if secret := strings.TrimSpace(deps.JWTSecret); secret != "" {
-		if err := ginmw.SetJWTSecret(secret); err != nil {
-			log.Error("failed to configure JWT secret", slog.Any("error", err))
+		// The secret lives in this router's middleware, not a package global, and a
+		// secret that is too short fails closed (every request gets 401).
+		if len(secret) < ginmw.MinJWTSecretBytes {
+			log.Error("JWT_SECRET is shorter than the minimum; every authenticated request will be rejected",
+				slog.Int("min_bytes", ginmw.MinJWTSecretBytes))
 		}
-		v1.Use(ginmw.AuthMiddleware())
+		authOpts := []ginmw.AuthOption{ginmw.WithJWTSecret([]byte(secret))}
+		if iss := strings.TrimSpace(deps.JWTIssuer); iss != "" {
+			authOpts = append(authOpts, ginmw.WithJWTIssuer(iss))
+		}
+		if aud := strings.TrimSpace(deps.JWTAudience); aud != "" {
+			authOpts = append(authOpts, ginmw.WithJWTAudience(aud))
+		}
+		v1.Use(ginmw.AuthMiddleware(authOpts...))
 	}
 
 	etag := ETagMiddleware()
 	v1.GET("/apps", etag, h.listApps)
 	v1.GET("/screens", etag, h.listScreens)
-	v1.GET("/screens/:screenId", etag, h.getScreen)
+	v1.GET("/screens/:screenId", varyOnTargeting, etag, h.getScreen)
 
 	v1.POST("/actions/execute", h.executeAction)
 	v1.POST("/analytics/events", h.ingestAnalyticsEvents)
@@ -153,8 +170,14 @@ func (h *bffHandler) readyz(c *gin.Context) {
 	enabled := h.deps.LayoutClient != nil && h.deps.LayoutClient.Enabled()
 	connected := enabled && h.deps.LayoutClient.HealthCheck(c.Request.Context())
 
-	c.JSON(http.StatusOK, gin.H{
-		"status":                  "ready",
+	// A configured layout engine that can't be reached means this instance would
+	// serve fallback screens, so it reports not ready and load balancers skip it.
+	status, label := http.StatusOK, "ready"
+	if enabled && !connected {
+		status, label = http.StatusServiceUnavailable, "not_ready"
+	}
+	c.JSON(status, gin.H{
+		"status":                  label,
 		"service":                 serviceName,
 		"mode":                    h.modeLabel(),
 		"layout_engine_enabled":   enabled,
@@ -454,7 +477,19 @@ func respondDomainError(c *gin.Context, err error) {
 		ginmw.RespondError(c, http.StatusNotFound, "NOT_FOUND", err.Error())
 	case errors.Is(err, domain.ErrInvalidInput):
 		ginmw.RespondError(c, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	case errors.Is(err, domain.ErrUpstream):
+		ginmw.RespondError(c, http.StatusBadGateway, "UPSTREAM_ERROR", "layout engine request failed")
 	default:
 		ginmw.RespondError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error")
 	}
+}
+
+// targetingHeaders are the request headers getScreen uses to pick a screen
+// variant. Listing them in Vary keeps a shared cache from serving one city's,
+// tenant's or platform's screen to another.
+const targetingHeaders = "X-City, X-Platform, X-User-Segment, X-Window-Class, X-Tenant-ID"
+
+func varyOnTargeting(c *gin.Context) {
+	c.Writer.Header().Add("Vary", targetingHeaders)
+	c.Next()
 }

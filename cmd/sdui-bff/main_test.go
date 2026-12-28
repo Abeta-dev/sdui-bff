@@ -62,7 +62,10 @@ func TestBuildServer_LiveRoundTrip(t *testing.T) {
 	cfg.GinMode = gin.TestMode
 
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	srv := buildServer(cfg, log)
+	srv, err := buildServer(cfg, log)
+	if err != nil {
+		t.Fatalf("buildServer: %v", err)
+	}
 
 	if srv.Addr != ":8085" || srv.Handler == nil || srv.Protocols == nil {
 		t.Fatalf("unexpected server struct: %+v", srv)
@@ -152,7 +155,10 @@ func TestBuildServer_LiveRoundTrip(t *testing.T) {
 func TestBuildServer_H2C(t *testing.T) {
 	cfg := loadConfig()
 	cfg.GinMode = gin.TestMode
-	srv := buildServer(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	srv, err := buildServer(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("buildServer: %v", err)
+	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -220,5 +226,41 @@ func TestRun_InvalidAddrAndGracefulShutdown(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("timed out waiting for graceful shutdown")
+	}
+}
+
+func TestBuildServerFailsOnUnusableDatabaseUnlessFallbackAllowed(t *testing.T) {
+	quiet := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	cfg := appConfig{
+		Addr:              ":0",
+		GinMode:           "test",
+		DatabaseURL:       "postgres://user:pass@127.0.0.1:1/db",
+		PushEncryptionKey: "too-short",
+	}
+	if srv, err := buildServer(cfg, quiet); err == nil || srv != nil {
+		t.Fatalf("buildServer with an unusable database = (%v, %v), want an error", srv, err)
+	} else if !strings.Contains(err.Error(), "PUSH_ALLOW_MEMORY_FALLBACK") {
+		t.Fatalf("error should name the fallback switch: %v", err)
+	}
+
+	cfg.PushAllowMemoryFallback = true
+	srv, err := buildServer(cfg, quiet)
+	if err != nil || srv == nil {
+		t.Fatalf("buildServer with PUSH_ALLOW_MEMORY_FALLBACK = (%v, %v), want a server", srv, err)
+	}
+}
+
+func TestLoadConfigReadsSecuritySwitches(t *testing.T) {
+	t.Setenv("ALLOW_HEADER_IDENTITY", "true")
+	t.Setenv("PUSH_ALLOW_MEMORY_FALLBACK", "TRUE")
+	cfg := loadConfig()
+	if !cfg.AllowHeaderIdentity || !cfg.PushAllowMemoryFallback {
+		t.Fatalf("switches not read: %+v", cfg)
+	}
+	t.Setenv("ALLOW_HEADER_IDENTITY", "")
+	t.Setenv("PUSH_ALLOW_MEMORY_FALLBACK", "")
+	cfg = loadConfig()
+	if cfg.AllowHeaderIdentity || cfg.PushAllowMemoryFallback {
+		t.Fatalf("switches should default off: %+v", cfg)
 	}
 }

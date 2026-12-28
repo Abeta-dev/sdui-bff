@@ -71,6 +71,15 @@ type appConfig struct {
 	DatabaseURL       string
 	PushEncryptionKey string
 	PushAutoMigrate   bool
+	// PushAllowMemoryFallback keeps serving with in-memory push storage when
+	// DATABASE_URL is set but Postgres can't be used. Off by default, so a
+	// broken database fails startup instead of silently losing data.
+	PushAllowMemoryFallback bool
+	// AllowHeaderIdentity lets unauthenticated push and inbox calls pick their
+	// tenant and user with X-Tenant-ID / X-User-ID (local demos only).
+	AllowHeaderIdentity bool
+	JWTIssuer           string
+	JWTAudience         string
 }
 
 func loadConfig() appConfig {
@@ -103,32 +112,36 @@ func loadConfig() appConfig {
 	}
 
 	return appConfig{
-		Port:              port,
-		Addr:              addr,
-		GinMode:           env.String("GIN_MODE", gin.ReleaseMode),
-		LogLevel:          strings.ToLower(strings.TrimSpace(env.String("LOG_LEVEL", "info"))),
-		LayoutEngineURL:   strings.TrimSpace(env.String("LAYOUT_ENGINE_URL", "")),
-		JWTSecret:         strings.TrimSpace(env.String("JWT_SECRET", "")),
-		RateLimitRPS:      rateLimitRPS,
-		AllowedOrigins:    origins,
-		ReadTimeout:       env.Duration("HTTP_READ_TIMEOUT", 10*time.Second),
-		WriteTimeout:      env.Duration("HTTP_WRITE_TIMEOUT", 15*time.Second),
-		IdleTimeout:       env.Duration("HTTP_IDLE_TIMEOUT", 60*time.Second),
-		ShutdownTimeout:   env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
-		VAPIDSubject:      strings.TrimSpace(env.String("PUSH_VAPID_SUBJECT", "")),
-		VAPIDPublicKey:    strings.TrimSpace(env.String("PUSH_VAPID_PUBLIC_KEY", "")),
-		VAPIDPrivateKey:   strings.TrimSpace(env.String("PUSH_VAPID_PRIVATE_KEY", "")),
-		FCMProjectID:      strings.TrimSpace(env.String("FCM_PROJECT_ID", "")),
-		FCMClientEmail:    strings.TrimSpace(env.String("FCM_CLIENT_EMAIL", "")),
-		FCMPrivateKeyPEM:  strings.TrimSpace(env.String("FCM_PRIVATE_KEY_PEM", "")),
-		APNSTeamID:        strings.TrimSpace(env.String("APNS_TEAM_ID", "")),
-		APNSKeyID:         strings.TrimSpace(env.String("APNS_KEY_ID", "")),
-		APNSBundleID:      strings.TrimSpace(env.String("APNS_BUNDLE_ID", "")),
-		APNSPrivateKeyPEM: strings.TrimSpace(env.String("APNS_PRIVATE_KEY_PEM", "")),
-		APNSSandbox:       strings.EqualFold(strings.TrimSpace(env.String("APNS_SANDBOX", "false")), "true"),
-		DatabaseURL:       strings.TrimSpace(env.String("DATABASE_URL", "")),
-		PushEncryptionKey: strings.TrimSpace(env.String("PUSH_ENCRYPTION_KEY", "")),
-		PushAutoMigrate:   strings.EqualFold(strings.TrimSpace(env.String("PUSH_AUTO_MIGRATE", "false")), "true"),
+		Port:                    port,
+		Addr:                    addr,
+		GinMode:                 env.String("GIN_MODE", gin.ReleaseMode),
+		LogLevel:                strings.ToLower(strings.TrimSpace(env.String("LOG_LEVEL", "info"))),
+		LayoutEngineURL:         strings.TrimSpace(env.String("LAYOUT_ENGINE_URL", "")),
+		JWTSecret:               strings.TrimSpace(env.String("JWT_SECRET", "")),
+		RateLimitRPS:            rateLimitRPS,
+		AllowedOrigins:          origins,
+		ReadTimeout:             env.Duration("HTTP_READ_TIMEOUT", 10*time.Second),
+		WriteTimeout:            env.Duration("HTTP_WRITE_TIMEOUT", 15*time.Second),
+		IdleTimeout:             env.Duration("HTTP_IDLE_TIMEOUT", 60*time.Second),
+		ShutdownTimeout:         env.Duration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		VAPIDSubject:            strings.TrimSpace(env.String("PUSH_VAPID_SUBJECT", "")),
+		VAPIDPublicKey:          strings.TrimSpace(env.String("PUSH_VAPID_PUBLIC_KEY", "")),
+		VAPIDPrivateKey:         strings.TrimSpace(env.String("PUSH_VAPID_PRIVATE_KEY", "")),
+		FCMProjectID:            strings.TrimSpace(env.String("FCM_PROJECT_ID", "")),
+		FCMClientEmail:          strings.TrimSpace(env.String("FCM_CLIENT_EMAIL", "")),
+		FCMPrivateKeyPEM:        strings.TrimSpace(env.String("FCM_PRIVATE_KEY_PEM", "")),
+		APNSTeamID:              strings.TrimSpace(env.String("APNS_TEAM_ID", "")),
+		APNSKeyID:               strings.TrimSpace(env.String("APNS_KEY_ID", "")),
+		APNSBundleID:            strings.TrimSpace(env.String("APNS_BUNDLE_ID", "")),
+		APNSPrivateKeyPEM:       strings.TrimSpace(env.String("APNS_PRIVATE_KEY_PEM", "")),
+		APNSSandbox:             strings.EqualFold(strings.TrimSpace(env.String("APNS_SANDBOX", "false")), "true"),
+		DatabaseURL:             strings.TrimSpace(env.String("DATABASE_URL", "")),
+		PushEncryptionKey:       strings.TrimSpace(env.String("PUSH_ENCRYPTION_KEY", "")),
+		PushAutoMigrate:         strings.EqualFold(strings.TrimSpace(env.String("PUSH_AUTO_MIGRATE", "false")), "true"),
+		PushAllowMemoryFallback: strings.EqualFold(strings.TrimSpace(env.String("PUSH_ALLOW_MEMORY_FALLBACK", "false")), "true"),
+		AllowHeaderIdentity:     strings.EqualFold(strings.TrimSpace(env.String("ALLOW_HEADER_IDENTITY", "false")), "true"),
+		JWTIssuer:               strings.TrimSpace(env.String("JWT_ISSUER", "")),
+		JWTAudience:             strings.TrimSpace(env.String("JWT_AUDIENCE", "")),
 	}
 }
 
@@ -151,51 +164,62 @@ func newLogger(level string) *slog.Logger {
 		)
 }
 
-func initPGPushStore(cfg appConfig, log *slog.Logger) (domain.PushInboxStore, notifications.PushDeviceStore, *pgxpool.Pool) {
-	if cfg.DatabaseURL == "" || len(cfg.PushEncryptionKey) < fieldcrypto.MinKeyLength {
-		return nil, nil, nil
+// initPGPushStore opens the Postgres push and inbox store. It returns nil
+// stores and no error when DATABASE_URL is unset, and an error when DATABASE_URL
+// is set but the store can't be used.
+func initPGPushStore(cfg appConfig, log *slog.Logger) (domain.PushInboxStore, notifications.PushDeviceStore, *pgxpool.Pool, error) {
+	if cfg.DatabaseURL == "" {
+		return nil, nil, nil, nil
+	}
+	if len(cfg.PushEncryptionKey) < fieldcrypto.MinKeyLength {
+		return nil, nil, nil, fmt.Errorf("DATABASE_URL is set but PUSH_ENCRYPTION_KEY is shorter than %d bytes", fieldcrypto.MinKeyLength)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	pool, poolErr := pgxpool.New(ctx, cfg.DatabaseURL)
 	cancel()
 	if poolErr != nil {
-		log.Warn("postgres pool init failed; falling back to in-memory push store", slog.Any("error", poolErr))
-		return nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("postgres pool init: %w", poolErr)
 	}
 
 	keyring, krErr := fieldcrypto.NewKeyring([]byte(cfg.PushEncryptionKey), fieldcrypto.WithInfo("sdui-bff:push"))
 	if krErr != nil {
 		pool.Close()
-		log.Warn("push fieldcrypto keyring init failed; falling back to in-memory push store", slog.Any("error", krErr))
-		return nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("push fieldcrypto keyring init: %w", krErr)
 	}
 
 	pgOutbox, obErr := outboxpgstore.NewStore(pool)
 	if obErr != nil {
 		pool.Close()
-		log.Warn("postgres outbox store init failed; falling back to in-memory push store", slog.Any("error", obErr))
-		return nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("postgres outbox store init: %w", obErr)
 	}
 
 	pgPushStore, pgErr := pushstore.NewPGStore(pool, keyring, pushstore.WithPGOutboxStore(pgOutbox))
 	if pgErr != nil {
 		pool.Close()
-		log.Warn("postgres push store init failed; falling back to in-memory push store", slog.Any("error", pgErr))
-		return nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("postgres push store init: %w", pgErr)
 	}
 
 	if cfg.PushAutoMigrate {
 		migCtx, migCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		if migErr := pgPushStore.ApplyMigrations(migCtx); migErr != nil {
-			log.Warn("postgres push auto-migration failed", slog.Any("error", migErr))
-		}
+		migErr := pgPushStore.ApplyMigrations(migCtx)
 		migCancel()
+		if migErr != nil {
+			pool.Close()
+			return nil, nil, nil, fmt.Errorf("postgres push auto-migration: %w", migErr)
+		}
 	}
-	return pgPushStore, pgPushStore.DeviceStore(), pool
+	log.Info("push and inbox storage: postgres")
+	return pgPushStore, pgPushStore.DeviceStore(), pool, nil
 }
 
-func initPushSubsystem(cfg appConfig, log *slog.Logger) (*usecase.PushService, *pushstore.SSEBroadcaster, *pgxpool.Pool) {
-	pushInboxStore, pushDeviceStore, pgPool := initPGPushStore(cfg, log)
+func initPushSubsystem(cfg appConfig, log *slog.Logger) (*usecase.PushService, *pushstore.SSEBroadcaster, *pgxpool.Pool, error) {
+	pushInboxStore, pushDeviceStore, pgPool, pgErr := initPGPushStore(cfg, log)
+	if pgErr != nil {
+		if !cfg.PushAllowMemoryFallback {
+			return nil, nil, nil, fmt.Errorf("%w (set PUSH_ALLOW_MEMORY_FALLBACK=true to run with in-memory push storage)", pgErr)
+		}
+		log.Warn("postgres push storage unavailable; using in-memory push storage (PUSH_ALLOW_MEMORY_FALLBACK)", slog.Any("error", pgErr))
+	}
 	if pushInboxStore == nil {
 		memStore := pushstore.NewStore(0)
 		pushInboxStore = memStore
@@ -219,10 +243,10 @@ func initPushSubsystem(cfg appConfig, log *slog.Logger) (*usecase.PushService, *
 	if err != nil {
 		log.Warn("push delivery engine initialized in inbox-only mode", slog.Any("error", err))
 	}
-	return usecase.NewPushService(pushInboxStore, deliveryEngine, sseBroadcaster), sseBroadcaster, pgPool
+	return usecase.NewPushService(pushInboxStore, deliveryEngine, sseBroadcaster), sseBroadcaster, pgPool, nil
 }
 
-func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
+func buildServer(cfg appConfig, log *slog.Logger) (*http.Server, error) {
 	if log == nil {
 		log = logger.Default()
 	}
@@ -241,26 +265,32 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 		layoutClient, freshMod, bitesMod, pulseMod, martMod, sparkMod, tradeMod, payMod,
 	)
 	analyticsSvc := usecase.NewAnalyticsService(analyticsstore.NewInMemoryStore(0))
-	pushSvc, sseBroadcaster, pgPool := initPushSubsystem(cfg, log)
+	pushSvc, sseBroadcaster, pgPool, err := initPushSubsystem(cfg, log)
+	if err != nil {
+		return nil, err
+	}
 
 	router := handler.NewRouter(handler.Dependencies{
-		Composer:        composer,
-		Actions:         usecase.NewActionExecutor(),
-		Analytics:       analyticsSvc,
-		Push:            pushSvc,
-		NotificationHub: sseBroadcaster.Hub(),
-		LayoutClient:    layoutClient,
-		Fresh:           freshMod,
-		Bites:           bitesMod,
-		Pulse:           pulseMod,
-		Mart:            martMod,
-		Spark:           sparkMod,
-		Trade:           tradeMod,
-		Pay:             payMod,
-		JWTSecret:       cfg.JWTSecret,
-		RateLimitRPS:    cfg.RateLimitRPS,
-		Logger:          log,
-		AllowedOrigins:  cfg.AllowedOrigins,
+		Composer:            composer,
+		Actions:             usecase.NewActionExecutor(),
+		Analytics:           analyticsSvc,
+		Push:                pushSvc,
+		NotificationHub:     sseBroadcaster.Hub(),
+		LayoutClient:        layoutClient,
+		Fresh:               freshMod,
+		Bites:               bitesMod,
+		Pulse:               pulseMod,
+		Mart:                martMod,
+		Spark:               sparkMod,
+		Trade:               tradeMod,
+		Pay:                 payMod,
+		JWTSecret:           cfg.JWTSecret,
+		RateLimitRPS:        cfg.RateLimitRPS,
+		Logger:              log,
+		AllowedOrigins:      cfg.AllowedOrigins,
+		AllowHeaderIdentity: cfg.AllowHeaderIdentity,
+		JWTIssuer:           cfg.JWTIssuer,
+		JWTAudience:         cfg.JWTAudience,
 	})
 
 	protocols := new(http.Protocols)
@@ -283,13 +313,16 @@ func buildServer(cfg appConfig, log *slog.Logger) *http.Server {
 			pgPool.Close()
 		}
 	})
-	return srv
+	return srv, nil
 }
 
 func run() error {
 	cfg := loadConfig()
 	log := newLogger(cfg.LogLevel)
-	srv := buildServer(cfg, log)
+	srv, err := buildServer(cfg, log)
+	if err != nil {
+		return err
+	}
 
 	mode := "standalone"
 	if cfg.LayoutEngineURL != "" {

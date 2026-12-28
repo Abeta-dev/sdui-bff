@@ -15,6 +15,9 @@ var (
 	ErrScreenNotFound = errors.New("screen not found")
 	ErrInvalidInput   = errors.New("invalid input")
 	ErrNotFound       = errors.New("resource not found")
+	// ErrUpstream reports that an upstream dependency (the layout engine)
+	// failed, as opposed to the screen not existing.
+	ErrUpstream = errors.New("upstream request failed")
 )
 
 // AppDescriptor describes a single vertical application exposed in the 7-in-1 Super-App catalog.

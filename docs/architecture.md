@@ -146,6 +146,6 @@ sequenceDiagram
 - **Thread-Safe Vertical & Analytics State**: Each vertical and `internal/infra/analyticsstore.InMemoryStore` protect mutable state with `sync.RWMutex`. Every test suite runs under `go test -count=1 -race -cover ./...`.
 - **HTTP Transport**: Supports HTTP/1.1 + `h2c` (HTTP/2 cleartext), negotiated Brotli (`br`) and gzip response compression, and SHA-256 `ETag` / `304 Not Modified` caching.
 - **Security Controls & CI Quality Gate**:
-  - Optional HS256 JWT authentication (`JWT_SECRET`) and global request rate limiting (`RATE_LIMIT_RPS`).
+  - Optional HS256 JWT authentication (`JWT_SECRET`, with `JWT_ISSUER` / `JWT_AUDIENCE` checks) and global request rate limiting (`RATE_LIMIT_RPS`). Without JWT, push and inbox calls share one demo identity unless `ALLOW_HEADER_IDENTITY=true`, and test pushes are refused.
   - Container image built on `gcr.io/distroless/static-debian12:nonroot` running as `nonroot:nonroot` with `CGO_ENABLED=0`.
   - CI runs brand/path hygiene checks, SHA-256-verified MIT `gitleaks` CLI `v8.30.1`, race-enabled coverage tests, static binary build, and OCI image verification behind a unified **`CI Quality Gate`** (`ci-quality-gate`) aggregator job.

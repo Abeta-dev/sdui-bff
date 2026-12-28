@@ -26,8 +26,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-layout}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-layout}
       POSTGRES_DB: ${POSTGRES_DB:-layout_engine}
+    # Bound to loopback: the default layout/layout credentials are for local
+    # development only. Set POSTGRES_PASSWORD (and DB_DSN) before exposing it.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -38,10 +40,11 @@ services:
       start_period: 5s
 
   layout-engine:
-    # Uses the published multi-arch GHCR image by default.
+    # Uses the published multi-arch GHCR image, pinned to a release (not :latest)
+    # so a new layout-engine release can't change this stack without a commit.
     # To build from a local sibling checkout instead, comment out `image:` and
     # uncomment the `build:` block below.
-    image: ${LAYOUT_ENGINE_IMAGE:-ghcr.io/abeta-dev/layout-engine:latest}
+    image: ${LAYOUT_ENGINE_IMAGE:-ghcr.io/abeta-dev/layout-engine:0.5.4}
     # build:
     #   context: ../layout-engine
     #   dockerfile: Dockerfile
