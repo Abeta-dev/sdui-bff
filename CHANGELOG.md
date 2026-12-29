@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
 ### Security
 - **Breaking:** push and inbox calls no longer take their tenant and user from `X-Tenant-ID` / `X-User-ID` unless `ALLOW_HEADER_IDENTITY=true`. Without `JWT_SECRET`, every caller now shares the demo identity, so nobody can read another user's inbox or manage their devices by setting a header, and `POST /api/v1/push/test` returns 403 because it reaches real devices.
 - Abeta Pay rejects a non-finite or oversized `amount_usd` before converting it to cents; `1e20` used to overflow to a negative amount that skipped both limits and returned "settled".

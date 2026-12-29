@@ -1,6 +1,6 @@
 # AGENTS.md — AI Coding Agent Guide for `abeta-dev/sdui-bff`
 
-This file provides routing, architectural invariants, and verification gates for autonomous coding agents working in **`github.com/abeta-dev/sdui-bff`** (`v0.7.2`, Go `1.26.0` Clean Architecture Multi-Vertical SDUI Domain BFF).
+This file provides routing, architectural invariants, and verification gates for autonomous coding agents working in **`github.com/abeta-dev/sdui-bff`** (`v0.8.0`, Go `1.26.0` Clean Architecture Multi-Vertical SDUI Domain BFF).
 
 ---
 
