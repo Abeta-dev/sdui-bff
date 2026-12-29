@@ -14,6 +14,8 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/pagekit"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -33,6 +35,9 @@ type Module struct {
 	suppliers []supplierProfile
 	rfqSeq    int
 	rfqs      []domain.RFQRecord
+	// rfqCount counts every RFQ; rfqs keeps only the most recent
+	// recordcap.MaxRecords of them.
+	rfqCount int
 }
 
 // New initializes the Abeta Trade vertical with verified wholesale manufacturers.
@@ -137,8 +142,9 @@ func (m *Module) SubmitRFQ(ctx context.Context, req domain.RFQRequest) (domain.A
 		Status:       "submitted",
 		CreatedAt:    time.Now().UTC(),
 	}
-	m.rfqs = append(m.rfqs, rec)
-	rfqCount := len(m.rfqs)
+	m.rfqs = recordcap.Append(m.rfqs, rec)
+	m.rfqCount++
+	rfqCount := m.rfqCount
 	m.mu.Unlock()
 
 	celebration := actions.NewTriggerFeedbackAction("trade_rfq_celebration_"+quoteID, actions.TriggerFeedbackPayload{
@@ -197,7 +203,7 @@ func (m *Module) renderHome(req domain.ScreenRequest) snippets.PageResponse {
 	m.mu.RLock()
 	allSuppliers := make([]supplierProfile, len(m.suppliers))
 	copy(allSuppliers, m.suppliers)
-	rfqCount := len(m.rfqs)
+	rfqCount := m.rfqCount
 	m.mu.RUnlock()
 
 	filtered := filterSuppliers(allSuppliers, filter, query)
@@ -315,6 +321,7 @@ func (m *Module) renderSupplier(req domain.ScreenRequest) snippets.PageResponse 
 	supplier := m.findSupplierOrDefaultLocked(strings.TrimSpace(req.Extra["id"]))
 	recentRFQs := make([]domain.RFQRecord, len(m.rfqs))
 	copy(recentRFQs, m.rfqs)
+	rfqCount := m.rfqCount
 	m.mu.RUnlock()
 
 	backNav := actions.NewNavigateAction("trade_supplier_back", actions.NavigatePayload{Route: screenHome})
@@ -393,29 +400,21 @@ func (m *Module) renderSupplier(req domain.ScreenRequest) snippets.PageResponse 
 		}
 	}
 
-	toolbarTitle := atoms.NewText(supplier.Name, theming.TypographyTitleMedium, theming.ColorTextPrimary)
-	toolbarSub := atoms.NewText(supplier.City+" · MOQ & RFQ", theming.TypographyBodySmall, theming.ColorTextSecondary)
-
-	return snippets.NewPage(screenSupplier, supplier.Name+" · Abeta Trade").
-		WithToolbar(snippets.ToolbarSpec{
-			Title:          &toolbarTitle,
-			Subtitle:       &toolbarSub,
-			NavigationIcon: &backIcon,
-			BgColor:        atoms.ColorRef(theming.ColorSurfacePrimary),
-		}).
-		WithAdaptiveLayout(snippets.AdaptivePageSpec{
-			LayoutMode:          snippets.LayoutModeCentered,
-			MaxWidthDp:          atoms.IntPtr(960),
-			SplitPaneEnabled:    true,
-			SecondarySnippetIDs: []string{"trade_rfq_form_snippet"},
-		}).
+	return pagekit.NewDetailPage(pagekit.DetailPageSpec{
+		PageID:      screenSupplier,
+		PageTitle:   supplier.Name + " · Abeta Trade",
+		Title:       supplier.Name,
+		Subtitle:    supplier.City + " · MOQ & RFQ",
+		BackIcon:    backIcon,
+		SecondaryID: "trade_rfq_form_snippet",
+	}).
 		AddSnippets(pageSnippets...).
 		WithTracking("supplier_viewed", map[string]string{
 			"vertical":     verticalID,
 			"supplier_id":  supplier.ID,
 			"category":     supplier.Category,
 			"gst_verified": strconv.FormatBool(supplier.GSTVerified),
-			"rfq_count":    strconv.Itoa(len(recentRFQs)),
+			"rfq_count":    strconv.Itoa(rfqCount),
 		}).
 		Build()
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/actions"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -52,6 +53,9 @@ type Module struct {
 	contacts          []payContact
 	transferSeq       int
 	transfers         []domain.TransferRecord
+	// transferCount counts every transfer, the seed included; transfers keeps
+	// only the most recent recordcap.MaxRecords of them.
+	transferCount int
 }
 
 // New initializes the Abeta Pay vertical with seeded wallet telemetry and settlement #PAY-3081.
@@ -80,6 +84,7 @@ func New() *Module {
 		contacts:          seedContacts(),
 		transferSeq:       3081,
 		transfers:         []domain.TransferRecord{seedTransfer},
+		transferCount:     1,
 	}
 }
 
@@ -170,18 +175,9 @@ func (m *Module) ExecuteTransfer(ctx context.Context, req domain.TransferRequest
 		return domain.ActionResult{}, fmt.Errorf("%w: recipient must be a valid @handle or email", domain.ErrInvalidInput)
 	}
 
-	if req.AmountUSD < 0 || req.AmountCents < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: transfer amount cannot be negative", domain.ErrInvalidInput)
-	}
-	amountCents := req.AmountCents
-	if amountCents == 0 && req.AmountUSD > 0 {
-		amountCents = int(math.Round(req.AmountUSD * 100))
-	}
-	if amountCents == 0 {
-		amountCents = defaultTransferCents
-	}
-	if amountCents > maxTransferCents {
-		return domain.ActionResult{}, fmt.Errorf("%w: instant transfer amount cannot exceed $2,500.00", domain.ErrInvalidInput)
+	amountCents, err := transferCents(req)
+	if err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	speed := strings.ToLower(strings.TrimSpace(req.Speed))
@@ -253,7 +249,8 @@ func (m *Module) ExecuteTransfer(ctx context.Context, req domain.TransferRequest
 		Status:        status,
 		CreatedAt:     time.Now().UTC(),
 	}
-	m.transfers = append(m.transfers, rec)
+	m.transfers = recordcap.Append(m.transfers, rec)
+	m.transferCount++
 	balanceAfter := m.balanceCents
 	m.mu.Unlock()
 
@@ -292,16 +289,59 @@ func (m *Module) ExecuteTransfer(ctx context.Context, req domain.TransferRequest
 	}, nil
 }
 
+// transferCents validates the requested amount and returns it in cents.
+// amount_cents wins when both fields are set, but amount_usd is still checked
+// against the same bounds. No amount at all means the default transfer; an
+// amount_usd that rounds to zero cents is rejected rather than replaced by it.
+func transferCents(req domain.TransferRequest) (int, error) {
+	if math.IsNaN(req.AmountUSD) || math.IsInf(req.AmountUSD, 0) {
+		return 0, fmt.Errorf("%w: transfer amount must be a finite number", domain.ErrInvalidInput)
+	}
+	if req.AmountUSD < 0 || req.AmountCents < 0 {
+		return 0, fmt.Errorf("%w: transfer amount cannot be negative", domain.ErrInvalidInput)
+	}
+	// Check the limit in float space first: converting a huge float to int
+	// overflows to a negative amount that would slip past every limit.
+	if req.AmountUSD*100 > maxTransferCents || req.AmountCents > maxTransferCents {
+		return 0, fmt.Errorf("%w: instant transfer amount cannot exceed $2,500.00", domain.ErrInvalidInput)
+	}
+	switch {
+	case req.AmountCents > 0:
+		return req.AmountCents, nil
+	case req.AmountUSD > 0:
+		cents := int(math.Round(req.AmountUSD * 100))
+		if cents == 0 {
+			return 0, fmt.Errorf("%w: transfer amount must be at least $0.01", domain.ErrInvalidInput)
+		}
+		return cents, nil
+	default:
+		return defaultTransferCents, nil
+	}
+}
+
+// validateCardControls rejects a spend limit that is not a finite number in
+// the allowed range. Zero means "leave the limit unchanged".
+func validateCardControls(req domain.CardControlRequest) error {
+	limit := req.SpendLimitUSD
+	if math.IsNaN(limit) || math.IsInf(limit, 0) {
+		return fmt.Errorf("%w: spend_limit_usd must be a finite number", domain.ErrInvalidInput)
+	}
+	if limit < 0 {
+		return fmt.Errorf("%w: spend_limit_usd cannot be negative", domain.ErrInvalidInput)
+	}
+	if limit > 0 && (limit < minSpendLimitUSD || limit > maxSpendLimitUSD) {
+		return fmt.Errorf("%w: spend_limit_usd must be between $500 and $15,000", domain.ErrInvalidInput)
+	}
+	return nil
+}
+
 // UpdateCardControls updates smart metal card switches and spend limit in thread-safe state.
 func (m *Module) UpdateCardControls(ctx context.Context, req domain.CardControlRequest) (domain.ActionResult, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.ActionResult{}, err
 	}
-	if req.SpendLimitUSD < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: spend_limit_usd cannot be negative", domain.ErrInvalidInput)
-	}
-	if req.SpendLimitUSD > 0 && (req.SpendLimitUSD < minSpendLimitUSD || req.SpendLimitUSD > maxSpendLimitUSD) {
-		return domain.ActionResult{}, fmt.Errorf("%w: spend_limit_usd must be between $500 and $15,000", domain.ErrInvalidInput)
+	if err := validateCardControls(req); err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	m.mu.Lock()
@@ -399,7 +439,7 @@ func (m *Module) snapshot() walletSnapshot {
 		CardContactless:   m.cardContactless,
 		CardSpendLimitUSD: m.cardSpendLimitUSD,
 		LatestTransfer:    latest,
-		TransferCount:     len(m.transfers),
+		TransferCount:     m.transferCount,
 		Contacts:          contacts,
 	}
 }

@@ -101,10 +101,13 @@ func openAPIOpsAndDocsPaths() map[string]any {
 		},
 		"/readyz": map[string]any{
 			"get": map[string]any{
-				"summary":     "Readiness probe with Layout Engine connectivity status",
+				"summary":     "Readiness probe with Layout Engine and database connectivity status",
 				"operationId": "getReadyz",
 				"tags":        []string{"Operations"},
-				"responses":   map[string]any{"200": map[string]any{"description": "Service is ready", "content": oaJSONContent(map[string]any{"type": "object"})}},
+				"responses": map[string]any{
+					"200": map[string]any{"description": "Service is ready", "content": oaJSONContent(map[string]any{"type": "object"})},
+					"503": map[string]any{"description": "Not ready: a configured layout engine or the Postgres push database can't be reached", "content": oaJSONContent(map[string]any{"type": "object"})},
+				},
 			},
 		},
 		"/openapi.json": map[string]any{
@@ -148,6 +151,10 @@ func openAPIDiscoveryPaths(apiSecurity []map[string][]string) map[string]any {
 	sourceHeader := map[string]any{
 		"description": "Screen resolution source (layout-engine, standalone, or standalone-fallback)",
 		"schema":      map[string]any{"type": "string", "enum": []string{"layout-engine", "standalone", "standalone-fallback"}},
+	}
+	varyHeader := map[string]any{
+		"description": "One merged Vary line: Accept-Encoding, the targeting headers (X-City, X-Platform, X-User-Segment, X-Window-Class, X-Tenant-ID) and, with JWT auth, Authorization",
+		"schema":      map[string]any{"type": "string"},
 	}
 	return map[string]any{
 		"/api/v1/apps": map[string]any{
@@ -197,7 +204,7 @@ func openAPIDiscoveryPaths(apiSecurity []map[string][]string) map[string]any {
 					oaQueryParam("city", "Target city override"),
 					oaQueryParam("id", "Entity identifier for detail screens"),
 					oaQueryParam("cursor", "Pagination cursor"),
-					oaHeaderParam("X-Tenant-ID", "Explicit Layout Engine tenant override"),
+					oaHeaderParam("X-Tenant-ID", "Layout Engine tenant override for unauthenticated requests; ignored whenever a JWT is presented (the tenant_id claim, else the default tenant, is used)"),
 					oaHeaderParam("X-Platform", "Client platform (android, ios, macos, jvm, web)"),
 					oaHeaderParam("X-City", "Client city header"),
 					oaHeaderParam("X-User-Segment", "User targeting segment"),
@@ -207,11 +214,12 @@ func openAPIDiscoveryPaths(apiSecurity []map[string][]string) map[string]any {
 				"responses": map[string]any{
 					"200": map[string]any{
 						"description": "SDUI v1 PageResponse envelope",
-						"headers":     map[string]any{"ETag": etagHeader, "Cache-Control": cacheHeader, "X-SDUI-Source": sourceHeader},
+						"headers":     map[string]any{"ETag": etagHeader, "Cache-Control": cacheHeader, "X-SDUI-Source": sourceHeader, "Vary": varyHeader},
 						"content":     oaJSONContent(oaEnvelope(oaRef("PageResponse"))),
 					},
-					"304": map[string]any{"description": "Not Modified"},
+					"304": map[string]any{"description": "Not Modified", "headers": map[string]any{"Vary": varyHeader}},
 					"404": map[string]any{"description": "Screen not found"},
+					"502": map[string]any{"description": "Layout engine request failed (UPSTREAM_ERROR)"},
 				},
 			},
 		},
@@ -341,6 +349,8 @@ func openAPIPushInboxPaths(apiSecurity []map[string][]string) map[string]any {
 				"responses": map[string]any{
 					"200": map[string]any{"description": "Notification persisted, streamed, and dispatched", "content": oaJSONContent(oaEnvelope(oaRef("PushDispatchSummary")))},
 					"400": map[string]any{"description": "Validation error"},
+					"401": map[string]any{"description": "JWT has neither a subject nor a user_id claim"},
+					"403": map[string]any{"description": "No JWT and ALLOW_HEADER_IDENTITY is off: a test push reaches real devices, so it needs a signed identity"},
 				},
 			},
 		},

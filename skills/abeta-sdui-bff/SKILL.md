@@ -53,7 +53,11 @@ sdui-bff/
 
 - **Open/Closed Vertical Registration**:
   - Implement `domain.VerticalModule` (`var _ domain.VerticalModule = (*Module)(nil)`) inside `internal/verticals/<vertical>/`.
-  - Keep vertical state concurrency-safe with `sync.RWMutex`.
+  - Keep vertical state concurrency-safe with `sync.RWMutex`, and bound every growing list with `internal/verticals/recordcap`.
+  - Validate request quantities and money before arithmetic (`domain.ExpressOrderRequest.ValidateQuantities` / `LineTotals` / `Summary`), rejecting NaN, Inf, negative and oversized values.
+- **Identity & Startup Safety**:
+  - With a JWT, push/inbox identity and the screen tenant come from claims only; a token without a subject or `user_id` gets 401.
+  - `buildServer` fails on `JWT_ISSUER` / `JWT_AUDIENCE` without `JWT_SECRET`, a `JWT_SECRET` under 32 bytes, or an unreachable `DATABASE_URL`; `/readyz` returns 503 while the database is down.
 - **Dual-Mode Layout Engine Integration**:
   - When `LAYOUT_ENGINE_URL` is unset, `sdui-bff` starts cleanly on `:8085` with zero external dependencies.
   - When `LAYOUT_ENGINE_URL` is set (e.g., `http://localhost:8090` or `http://layout-engine:8090` in Docker Compose), `layoutclient.Client` forwards targeting headers (`X-Tenant-ID`, `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`) and falls back gracefully to standalone vertical rendering on any error or `404`.

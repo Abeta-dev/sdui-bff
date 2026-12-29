@@ -14,6 +14,8 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/pagekit"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -38,6 +40,7 @@ type martOrderRecord struct {
 type Module struct {
 	mu         sync.RWMutex
 	catalog    []catalogProduct
+	priceBySKU map[string]int
 	orderSeq   int
 	orderCount int
 	orders     []martOrderRecord
@@ -45,9 +48,15 @@ type Module struct {
 
 // New initializes the Abeta Mart vertical with a curated multi-category catalog.
 func New() *Module {
+	catalog := seedCatalog()
+	priceBySKU := make(map[string]int, len(catalog))
+	for _, p := range catalog {
+		priceBySKU[p.SKU] = p.UnitPriceCents
+	}
 	return &Module{
-		catalog:  seedCatalog(),
-		orderSeq: 1000,
+		catalog:    catalog,
+		priceBySKU: priceBySKU,
+		orderSeq:   1000,
 	}
 }
 
@@ -108,21 +117,19 @@ func (m *Module) PlaceOrder(ctx context.Context, req domain.ExpressOrderRequest)
 	if err := ctx.Err(); err != nil {
 		return domain.ActionResult{}, err
 	}
-	if req.ItemCount < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: item_count cannot be negative", domain.ErrInvalidInput)
+	if err := req.ValidateQuantities("sku"); err != nil {
+		return domain.ActionResult{}, err
 	}
-	for sku, qty := range req.Items {
-		if qty < 0 {
-			return domain.ActionResult{}, fmt.Errorf("%w: negative quantity for sku %q", domain.ErrInvalidInput, sku)
-		}
+	itemCount, totalUSD, err := m.summarizeOrder(req)
+	if err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	m.mu.Lock()
 	m.orderSeq++
 	m.orderCount++
 	orderID := fmt.Sprintf("MRT-%04d", m.orderSeq)
-	itemCount, totalUSD := m.summarizeOrderLocked(req)
-	m.orders = append(m.orders, martOrderRecord{
+	m.orders = recordcap.Append(m.orders, martOrderRecord{
 		OrderID:   orderID,
 		ItemCount: itemCount,
 		TotalUSD:  totalUSD,
@@ -382,22 +389,14 @@ func (m *Module) renderProductDetail(req domain.ScreenRequest) snippets.PageResp
 		)
 	}
 
-	toolbarTitle := atoms.NewText(prod.Title, theming.TypographyTitleMedium, theming.ColorTextPrimary)
-	toolbarSub := atoms.NewText(strings.ToUpper(prod.Category)+" · Abeta Mart", theming.TypographyBodySmall, theming.ColorTextSecondary)
-
-	return snippets.NewPage(screenDetail, prod.Title+" · Abeta Mart").
-		WithToolbar(snippets.ToolbarSpec{
-			Title:          &toolbarTitle,
-			Subtitle:       &toolbarSub,
-			NavigationIcon: &backIcon,
-			BgColor:        atoms.ColorRef(theming.ColorSurfacePrimary),
-		}).
-		WithAdaptiveLayout(snippets.AdaptivePageSpec{
-			LayoutMode:          snippets.LayoutModeCentered,
-			MaxWidthDp:          atoms.IntPtr(960),
-			SplitPaneEnabled:    true,
-			SecondarySnippetIDs: []string{"mart_reviews_accordion"},
-		}).
+	return pagekit.NewDetailPage(pagekit.DetailPageSpec{
+		PageID:      screenDetail,
+		PageTitle:   prod.Title + " · Abeta Mart",
+		Title:       prod.Title,
+		Subtitle:    strings.ToUpper(prod.Category) + " · Abeta Mart",
+		BackIcon:    backIcon,
+		SecondaryID: "mart_reviews_accordion",
+	}).
 		AddSnippets(heroCard, buildPriceRatingHighlightBlock(prod), specsAcc.Build(), reviewsAcc.Build()).
 		WithTracking("product_detail_viewed", map[string]string{
 			"vertical": verticalID,
@@ -407,36 +406,16 @@ func (m *Module) renderProductDetail(req domain.ScreenRequest) snippets.PageResp
 		Build()
 }
 
-func (m *Module) summarizeOrderLocked(req domain.ExpressOrderRequest) (int, float64) {
-	priceBySKU := make(map[string]int, len(m.catalog))
-	for _, p := range m.catalog {
-		priceBySKU[p.SKU] = p.UnitPriceCents
+// summarizeOrder returns the item count and total for req, pricing an order
+// with no catalog items at the first product. priceBySKU is built once in New
+// and never written, so this needs no lock.
+func (m *Module) summarizeOrder(req domain.ExpressOrderRequest) (int, float64, error) {
+	itemCount, totalUSD, err := req.Summary(m.priceBySKU)
+	if err != nil {
+		return 0, 0, err
 	}
-	totalItems := 0
-	totalCents := 0
-	for sku, qty := range req.Items {
-		if qty <= 0 {
-			continue
-		}
-		totalItems += qty
-		if cents, ok := priceBySKU[sku]; ok {
-			totalCents += cents * qty
-		}
-	}
-	if totalItems == 0 {
-		if req.ItemCount > 0 {
-			totalItems = req.ItemCount
-		} else {
-			totalItems = 1
-		}
-	}
-	totalUSD := req.TotalUSD
 	if totalUSD <= 0 {
-		if totalCents > 0 {
-			totalUSD = float64(totalCents) / 100.0
-		} else {
-			totalUSD = float64(m.catalog[0].UnitPriceCents) / 100.0
-		}
+		totalUSD = float64(m.catalog[0].UnitPriceCents) / 100.0
 	}
-	return totalItems, totalUSD
+	return itemCount, totalUSD, nil
 }

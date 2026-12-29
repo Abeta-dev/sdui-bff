@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -43,6 +44,9 @@ type Module struct {
 	events     []eventSpec
 	bookings   []bookingRecord
 	bookingSeq int
+	// bookingCount counts every booking; bookings keeps only the most recent
+	// recordcap.MaxRecords of them.
+	bookingCount int
 }
 
 // New initializes the Abeta Pulse vertical with 6 curated events across 4 categories.
@@ -154,7 +158,7 @@ func (m *Module) BookTickets(ctx context.Context, req domain.BookingRequest) (do
 		eventName = m.events[0].Title
 	}
 
-	m.bookings = append(m.bookings, bookingRecord{
+	m.bookings = recordcap.Append(m.bookings, bookingRecord{
 		BookingID: bookingID,
 		EventID:   eventID,
 		EventName: eventName,
@@ -163,7 +167,8 @@ func (m *Module) BookTickets(ctx context.Context, req domain.BookingRequest) (do
 		City:      city,
 		BookedAt:  time.Now().UTC(),
 	})
-	totalBookings := len(m.bookings)
+	m.bookingCount++
+	totalBookings := m.bookingCount
 	m.mu.Unlock()
 
 	celebration := actions.NewTriggerFeedbackAction("pulse_celebration_"+bookingID, actions.TriggerFeedbackPayload{
@@ -194,11 +199,12 @@ func (m *Module) BookTickets(ctx context.Context, req domain.BookingRequest) (do
 	}, nil
 }
 
-// BookingCount returns the number of ticket bookings persisted so far.
+// BookingCount returns the number of ticket bookings made so far, including
+// ones older than the kept records.
 func (m *Module) BookingCount() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return len(m.bookings)
+	return m.bookingCount
 }
 
 func (m *Module) renderHomeScreen(req domain.ScreenRequest) snippets.PageResponse {
@@ -212,7 +218,7 @@ func (m *Module) renderHomeScreen(req domain.ScreenRequest) snippets.PageRespons
 	m.mu.RLock()
 	events := make([]eventSpec, len(m.events))
 	copy(events, m.events)
-	bookingCount := len(m.bookings)
+	bookingCount := m.bookingCount
 	m.mu.RUnlock()
 
 	filtered := filterEvents(events, filter, query)

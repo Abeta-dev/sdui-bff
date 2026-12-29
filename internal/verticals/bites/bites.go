@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -45,6 +46,7 @@ type Module struct {
 	mu            sync.RWMutex
 	restaurants   []restaurantSpec
 	orders        map[string]foodOrder
+	orderIDs      []string // insertion order, to drop the oldest beyond recordcap.MaxRecords
 	latestOrderID string
 	orderSeq      int
 }
@@ -123,13 +125,8 @@ func (m *Module) PlaceFoodOrder(ctx context.Context, req domain.ExpressOrderRequ
 	if err := ctx.Err(); err != nil {
 		return domain.ActionResult{}, err
 	}
-	if req.ItemCount < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: item_count cannot be negative", domain.ErrInvalidInput)
-	}
-	for sku, qty := range req.Items {
-		if qty < 0 {
-			return domain.ActionResult{}, fmt.Errorf("%w: negative quantity for dish %q", domain.ErrInvalidInput, sku)
-		}
+	if err := req.ValidateQuantities("dish"); err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	m.mu.Lock()
@@ -138,9 +135,8 @@ func (m *Module) PlaceFoodOrder(ctx context.Context, req domain.ExpressOrderRequ
 	rest := m.matchRestaurantLocked(req.Items)
 	itemCount := req.ItemCount
 	if itemCount == 0 {
-		for _, qty := range req.Items {
-			itemCount += qty
-		}
+		// ValidateQuantities above bounds the sum, so this can't fail.
+		itemCount, _, _ = req.LineTotals(nil)
 		if itemCount == 0 {
 			itemCount = 2
 		}
@@ -162,6 +158,7 @@ func (m *Module) PlaceFoodOrder(ctx context.Context, req domain.ExpressOrderRequ
 		PlacedAt:       time.Now().UTC(),
 	}
 	m.orders[orderID] = order
+	m.orderIDs = recordcap.AppendEvict(m.orderIDs, orderID, func(old string) { delete(m.orders, old) })
 	m.latestOrderID = orderID
 	m.mu.Unlock()
 

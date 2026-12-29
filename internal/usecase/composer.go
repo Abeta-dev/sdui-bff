@@ -118,7 +118,7 @@ func (c *DefaultScreenComposer) GetScreen(ctx context.Context, req domain.Screen
 			return snippets.PageResponse{}, "", ctxErr
 		}
 		if err != nil && !errors.Is(err, domain.ErrScreenNotFound) {
-			return snippets.PageResponse{}, "", fmt.Errorf("%w: %s", domain.ErrScreenNotFound, screenID)
+			return snippets.PageResponse{}, "", fmt.Errorf("%w: screen %s: %w", domain.ErrUpstream, screenID, err)
 		}
 	}
 

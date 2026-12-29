@@ -19,9 +19,12 @@ func CompressionMiddleware() gin.HandlerFunc {
 // ETagMiddleware computes a SHA-256 ETag over successful GET/HEAD responses,
 // sets Cache-Control: public, max-age=30 for unauthenticated responses (downgrading
 // authenticated requests to private, no-cache + Vary: Authorization), and honors
-// If-None-Match with 304 Not Modified.
-func ETagMiddleware() gin.HandlerFunc {
+// If-None-Match with 304 Not Modified. requireAuth (set when JWT auth guards the
+// route) makes every response private with Vary: Authorization, including
+// requests that reach the middleware without an Authorization header.
+func ETagMiddleware(requireAuth bool) gin.HandlerFunc {
 	return sduiserver.ETagMiddleware(sduiserver.ETagConfig{
 		CacheControl: defaultCacheControl,
+		RequireAuth:  requireAuth,
 	})
 }

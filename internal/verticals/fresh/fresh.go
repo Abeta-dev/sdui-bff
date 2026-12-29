@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -39,6 +40,7 @@ type expressOrderRecord struct {
 type Module struct {
 	mu           sync.RWMutex
 	catalog      []groceryItem
+	priceBySKU   map[string]int
 	orderSeq     int
 	orderCount   int
 	recentOrders []expressOrderRecord
@@ -46,9 +48,15 @@ type Module struct {
 
 // New initializes the Abeta Fresh vertical with an in-memory grocery catalog.
 func New() *Module {
+	catalog := seedCatalog()
+	priceBySKU := make(map[string]int, len(catalog))
+	for _, item := range catalog {
+		priceBySKU[item.SKU] = item.UnitPriceCents
+	}
 	return &Module{
-		catalog:  seedCatalog(),
-		orderSeq: 1000,
+		catalog:    catalog,
+		priceBySKU: priceBySKU,
+		orderSeq:   1000,
 	}
 }
 
@@ -225,25 +233,24 @@ func (m *Module) PlaceExpressOrder(ctx context.Context, req domain.ExpressOrderR
 	if err := ctx.Err(); err != nil {
 		return domain.ActionResult{}, err
 	}
-	if req.ItemCount < 0 {
-		return domain.ActionResult{}, fmt.Errorf("%w: item_count cannot be negative", domain.ErrInvalidInput)
+	if err := req.ValidateQuantities("sku"); err != nil {
+		return domain.ActionResult{}, err
 	}
-	for sku, qty := range req.Items {
-		if qty < 0 {
-			return domain.ActionResult{}, fmt.Errorf("%w: negative quantity for sku %q", domain.ErrInvalidInput, sku)
-		}
+	// priceBySKU is built once in New and never written, so this needs no lock.
+	itemCount, totalUSD, err := req.Summary(m.priceBySKU)
+	if err != nil {
+		return domain.ActionResult{}, err
 	}
 
 	m.mu.Lock()
 	m.orderSeq++
 	m.orderCount++
 	orderID := fmt.Sprintf("FRS-%04d", m.orderSeq)
-	itemCount, totalUSD := m.summarizeOrderLocked(req)
 	address := strings.TrimSpace(req.Address)
 	if address == "" {
 		address = defaultCity + " Express Hub"
 	}
-	m.recentOrders = append(m.recentOrders, expressOrderRecord{
+	m.recentOrders = recordcap.Append(m.recentOrders, expressOrderRecord{
 		OrderID:   orderID,
 		ItemCount: itemCount,
 		TotalUSD:  totalUSD,
@@ -284,36 +291,6 @@ func (m *Module) OrderCount() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.orderCount
-}
-
-func (m *Module) summarizeOrderLocked(req domain.ExpressOrderRequest) (int, float64) {
-	priceBySKU := make(map[string]int, len(m.catalog))
-	for _, item := range m.catalog {
-		priceBySKU[item.SKU] = item.UnitPriceCents
-	}
-	totalItems := 0
-	totalCents := 0
-	for sku, qty := range req.Items {
-		if qty <= 0 {
-			continue
-		}
-		totalItems += qty
-		if unitCents, ok := priceBySKU[sku]; ok {
-			totalCents += unitCents * qty
-		}
-	}
-	if totalItems == 0 {
-		if req.ItemCount > 0 {
-			totalItems = req.ItemCount
-		} else {
-			totalItems = 1
-		}
-	}
-	totalUSD := req.TotalUSD
-	if totalUSD <= 0 && totalCents > 0 {
-		totalUSD = float64(totalCents) / 100.0
-	}
-	return totalItems, totalUSD
 }
 
 func filterCatalog(items []groceryItem, filter, query string) []groceryItem {

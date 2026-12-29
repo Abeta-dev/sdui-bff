@@ -5,6 +5,8 @@ package domain
 
 import (
 	"errors"
+	"fmt"
+	"math"
 	"time"
 
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/actions"
@@ -15,6 +17,9 @@ var (
 	ErrScreenNotFound = errors.New("screen not found")
 	ErrInvalidInput   = errors.New("invalid input")
 	ErrNotFound       = errors.New("resource not found")
+	// ErrUpstream reports that an upstream dependency (the layout engine)
+	// failed, as opposed to the screen not existing.
+	ErrUpstream = errors.New("upstream request failed")
 )
 
 // AppDescriptor describes a single vertical application exposed in the 7-in-1 Super-App catalog.
@@ -77,6 +82,92 @@ type ExpressOrderRequest struct {
 	Notes     string         `json:"notes,omitempty"`
 	ItemCount int            `json:"item_count,omitempty"`
 	TotalUSD  float64        `json:"total_usd,omitempty"`
+}
+
+// Order bounds shared by the commerce verticals (Fresh, Bites, Mart). They keep
+// every quantity and total far below the int range, so the running sums in
+// ValidateQuantities and LineTotals can't overflow into a negative or $0 order.
+const (
+	// MaxOrderItemQty is the largest quantity accepted for one item.
+	MaxOrderItemQty = 999
+	// MaxOrderTotalItems is the largest item count accepted for one order,
+	// whether given as item_count or summed over items.
+	MaxOrderTotalItems = 9999
+	// MaxOrderTotalUSD is the largest order total accepted, given as total_usd
+	// or computed from catalog prices.
+	MaxOrderTotalUSD = 100000.0
+)
+
+// maxOrderTotalCents is MaxOrderTotalUSD in cents.
+const maxOrderTotalCents = int(MaxOrderTotalUSD * 100)
+
+// ValidateQuantities rejects an item_count, item quantity or total_usd that is
+// negative, not finite or above the order bounds, and an order whose item
+// quantities sum to more than MaxOrderTotalItems. itemNoun names an item in
+// the error, such as "sku" or "dish".
+func (r ExpressOrderRequest) ValidateQuantities(itemNoun string) error {
+	if r.ItemCount < 0 || r.ItemCount > MaxOrderTotalItems {
+		return fmt.Errorf("%w: item_count must be between 0 and %d", ErrInvalidInput, MaxOrderTotalItems)
+	}
+	if math.IsNaN(r.TotalUSD) || math.IsInf(r.TotalUSD, 0) || r.TotalUSD < 0 || r.TotalUSD > MaxOrderTotalUSD {
+		return fmt.Errorf("%w: total_usd must be a finite amount between 0 and %.0f", ErrInvalidInput, MaxOrderTotalUSD)
+	}
+	sum := 0
+	for id, qty := range r.Items {
+		if qty < 0 || qty > MaxOrderItemQty {
+			return fmt.Errorf("%w: quantity for %s %q must be between 0 and %d", ErrInvalidInput, itemNoun, id, MaxOrderItemQty)
+		}
+		// Compare before adding so the sum never passes the bound.
+		if qty > MaxOrderTotalItems-sum {
+			return fmt.Errorf("%w: order cannot hold more than %d items", ErrInvalidInput, MaxOrderTotalItems)
+		}
+		sum += qty
+	}
+	return nil
+}
+
+// LineTotals sums the positive item quantities and, for items listed in
+// priceCents, their cost in cents. It returns ErrInvalidInput when either sum
+// would pass MaxOrderTotalItems or MaxOrderTotalUSD; every check runs before
+// the addition or multiplication it guards, so neither sum can overflow.
+func (r ExpressOrderRequest) LineTotals(priceCents map[string]int) (items, cents int, err error) {
+	for id, qty := range r.Items {
+		if qty <= 0 {
+			continue
+		}
+		if qty > MaxOrderTotalItems-items {
+			return 0, 0, fmt.Errorf("%w: order cannot hold more than %d items", ErrInvalidInput, MaxOrderTotalItems)
+		}
+		items += qty
+		unit, ok := priceCents[id]
+		if !ok || unit <= 0 {
+			continue
+		}
+		if qty > (maxOrderTotalCents-cents)/unit {
+			return 0, 0, fmt.Errorf("%w: order total cannot exceed $%.0f", ErrInvalidInput, MaxOrderTotalUSD)
+		}
+		cents += unit * qty
+	}
+	return items, cents, nil
+}
+
+// Summary returns the order's item count and total for the commerce
+// verticals. The count is the summed item quantities, else item_count, else 1.
+// The total is total_usd when given, else the catalog total from priceCents
+// (0 when no listed item was ordered). Errors come from LineTotals.
+func (r ExpressOrderRequest) Summary(priceCents map[string]int) (items int, totalUSD float64, err error) {
+	items, cents, err := r.LineTotals(priceCents)
+	if err != nil {
+		return 0, 0, err
+	}
+	if items == 0 {
+		items = max(r.ItemCount, 1)
+	}
+	totalUSD = r.TotalUSD
+	if totalUSD <= 0 {
+		totalUSD = float64(cents) / 100.0
+	}
+	return items, totalUSD, nil
 }
 
 // BookingRequest represents an event/movie/dining ticket reservation for Abeta Pulse.

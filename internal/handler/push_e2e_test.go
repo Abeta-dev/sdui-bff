@@ -167,6 +167,8 @@ func TestPushE2E_WebPushVAPID_FCM_APNS_SSE_AutoPruneAndLogout(t *testing.T) {
 		Push:            pushSvc,
 		NotificationHub: sseBroadcaster.Hub(),
 		Fresh:           freshMod,
+		// These tests pick users with X-Tenant-ID / X-User-ID and no JWT.
+		AllowHeaderIdentity: true,
 	})
 	bff := httptest.NewServer(router)
 	defer func() {

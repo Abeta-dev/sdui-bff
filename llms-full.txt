@@ -126,12 +126,13 @@ type AnalyticsService interface {
 
 ### HTTP Transport, Envelope & Middleware (`internal/handler`)
 - Global middleware order: `ginmw.RequestID()` -> `ginmw.Recovery()` -> `ginmw.SecurityHeaders("abeta-sdui-bff")` -> `ginmw.CORS()` -> `ginmw.LimitBodyDefault()` -> optional `ginmw.RateLimitWithLimiter()` (`RATE_LIMIT_RPS > 0`) -> `CompressionMiddleware()` (Brotli `br` preferred over `gzip`, `Vary: Accept-Encoding`).
-- `ETagMiddleware()` applies to `GET /openapi.json`, `GET /api/v1/apps`, `GET /api/v1/screens`, and `GET /api/v1/screens/:screenId`: computes SHA-256 ETag (`W/` weakened when compressed), sets `Cache-Control: public, max-age=30`, returns `304 Not Modified` on `If-None-Match`.
-- Optional HS256 JWT bearer auth (`JWT_SECRET`) protects `/api/v1/*` via `ginmw.AuthMiddleware()`.
+- `ETagMiddleware(requireAuth)` applies to `GET /openapi.json`, `GET /api/v1/apps`, `GET /api/v1/screens`, `GET /api/v1/screens/:screenId` and `GET /api/v1/push/config`: computes SHA-256 ETag (`W/` weakened when compressed), sets `Cache-Control: public, max-age=30`, returns `304 Not Modified` on `If-None-Match`. With JWT auth on, `requireAuth` makes `/api/v1` responses `private, no-cache` with `Vary: Authorization`.
+- `GET /api/v1/screens/:screenId` sends one merged `Vary` line (`Accept-Encoding, X-City, X-Platform, X-User-Segment, X-Window-Class, X-Tenant-ID`, plus `Authorization` with JWT auth) on `200` and `304`.
+- Optional HS256 JWT bearer auth (`JWT_SECRET`, plus `JWT_ISSUER` / `JWT_AUDIENCE` checks when set) protects `/api/v1/*` via `ginmw.AuthMiddleware(ginmw.WithJWTSecret(...))`. Startup fails when `JWT_ISSUER` or `JWT_AUDIENCE` is set without `JWT_SECRET`, or when `JWT_SECRET` is under 32 bytes. With a JWT, push and inbox identity comes only from its claims (subject, else `user_id`; `tenant_id`, else `abeta-default`) and a token with no subject or `user_id` gets `401`; screens take the tenant only from the `tenant_id` claim (else the default tenant) and never read `X-Tenant-ID` on authenticated requests. Without JWT, push and inbox calls share one demo identity (`X-Tenant-ID` / `X-User-ID` are honoured only with `ALLOW_HEADER_IDENTITY=true`) and `POST /api/v1/push/test` returns 403.
 - Server enables `HTTP/1.1`, unencrypted `h2c`, and TLS `HTTP/2` via Go `http.Server.Protocols`.
 - All `/api/v1/*` JSON responses use `github.com/abeta-dev/go-libs@v0.24.0` `ginmw.Envelope`:
   - Success: `{"success": true, "data": <payload>}`
-  - Error: structured `ginmw` error envelope mapped from domain sentinels (`ErrScreenNotFound`/`ErrNotFound` -> `404 NOT_FOUND`, `ErrInvalidInput` -> `400 VALIDATION_ERROR`).
+  - Error: structured `ginmw` error envelope mapped from domain sentinels (`ErrScreenNotFound`/`ErrNotFound` -> `404 NOT_FOUND`, `ErrInvalidInput` -> `400 VALIDATION_ERROR`, `ErrUpstream` -> `502 UPSTREAM_ERROR`).
 
 ---
 
@@ -162,7 +163,7 @@ type AnalyticsService interface {
 
 ### Core Ops, Documentation, Discovery & Generic Actions
 - `GET /healthz` — Liveness probe (`status`, `service`, `mode`: `"standalone"` | `"layout-engine"`).
-- `GET /readyz` — Readiness probe (`status`, `service`, `mode`, `layout_engine_enabled`, `layout_engine_connected`).
+- `GET /readyz` — Readiness probe (`status`, `service`, `mode`, `layout_engine_enabled`, `layout_engine_connected`, and `database_connected` when `DATABASE_URL` is set). Returns `503` (`status: not_ready`) when a configured layout engine or the Postgres push database can't be reached.
 - `GET /llms.txt` — Embedded `llmstxt.org` index (`text/plain; charset=utf-8`).
 - `GET /llms-full.txt` — Embedded full LLM reference (`text/plain; charset=utf-8`).
 - `GET /openapi.json` — OpenAPI 3.1.0 specification (ETag-enabled).
@@ -171,7 +172,9 @@ type AnalyticsService interface {
 - `GET /api/v1/screens` — Returns `{"screens": [ScreenSummary...]}` for all 17 discoverable screen routes.
 - `GET /api/v1/screens/:screenId` — Renders a `v1` `PageResponse`.
   - Query params: `?q=` (search), `?filter=` (category/facet), `?city=` (city override), `?id=` (detail entity ID), `?cursor=` (pagination), plus arbitrary extra params forwarded in `ScreenRequest.Extra`.
-  - Headers: `X-Tenant-ID`, `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`, `If-None-Match`.
+  - Headers: `X-Tenant-ID` (unauthenticated requests only; ignored whenever a JWT is presented), `X-Platform`, `X-City`, `X-User-Segment`, `X-Window-Class`, `If-None-Match`.
+  - Responses: `200`, `304`, `404`, and `502 UPSTREAM_ERROR` when the layout engine fails on a proxied screen.
+- Express orders (`POST /api/v1/fresh/orders/express`, `/bites/orders`, `/mart/orders`) reject (`400`) a quantity above 999 per item, more than 9,999 items, or a `total_usd` / catalog total that is negative, not finite or above $100,000 (`domain.MaxOrderItemQty`, `MaxOrderTotalItems`, `MaxOrderTotalUSD`).
 - `POST /api/v1/actions/execute` — Executes generic actions. Accepts either direct `{"action_id","action_type","payload"}` or KMP trigger envelope `{"trigger":{"id","type","payload"}}`. Supports:
   - `track_event`: stringifies all properties into `data.properties`.
   - `show_toast`: emits `show_toast` follow-up action.
@@ -237,8 +240,8 @@ type AnalyticsService interface {
 - **Screens**: `pay-home`, `pay-transfer` (`?filter=maya|arjun|elena|noah`), `pay-cards`, `pay-receipt` (`?id=PAY-3081`, etc.)
 - **Key Snippets**: Wallet & cashback `StatTile`s + `Badge` + `AlertBanner`, perks `marquee_strip`, live `#PAY-3081` 4-stage `order_tracker`, molded scan-to-pay `QrCode` + quick-pay `Chip` card, searchable instant P2P contacts, molded `transfer_speed_funding_pin` (`SegmentedControl` + `RadioGroup` + masked 4-digit `OtpInput` + `KeyValueRow` `$0.00` fee summary), `form_v1` transfer & smart metal card controls (switches + spend limit slider), molded `card_security_status` (`Badge` + `AlertBanner` + `KeyValueRow`), molded `pay_itemized_receipt` (`AlertBanner` + `KeyValueRow` breakdown + verification `QrCode` + OS `share` action)
 - **Mutations**:
-  - `POST /api/v1/pay/transfers`: Validates `domain.TransferRequest`, records `PAY-xxxx` transfer, credits 5% cashback, emits `trigger_feedback` (`celebration`) + `show_toast` (`success`) + `navigate` (`pay-receipt?id=PAY-xxxx`).
-  - `POST /api/v1/pay/cards/controls`: Validates `domain.CardControlRequest`, updates card freeze/FX/contactless/spend-limit state, emits `trigger_feedback` (`haptic_tick`) + `show_toast` + string-only `track_event`.
+  - `POST /api/v1/pay/transfers`: Validates `domain.TransferRequest` (`amount_cents` wins over `amount_usd`, both must be within $2,500, and an `amount_usd` that rounds to 0 cents is rejected; no amount means the $125 default), records `PAY-xxxx` transfer, credits 5% cashback, emits `trigger_feedback` (`celebration`) + `show_toast` (`success`) + `navigate` (`pay-receipt?id=PAY-xxxx`).
+  - `POST /api/v1/pay/cards/controls`: Validates `domain.CardControlRequest` (`spend_limit_usd` must be finite and $500–$15,000, or 0 to keep it), updates card freeze/FX/contactless/spend-limit state, emits `trigger_feedback` (`haptic_tick`) + `show_toast` + string-only `track_event`.
 
 ---
 
@@ -251,7 +254,13 @@ type AnalyticsService interface {
 | `GIN_MODE` | `release` | Gin runtime mode (`release`, `debug`, `test`) |
 | `LOG_LEVEL` | `info` | JSON slog level (`debug`, `info`, `warn`, `error`) |
 | `LAYOUT_ENGINE_URL` | *(empty)* | Optional `Abeta-dev/layout-engine` base URL (e.g., `http://localhost:8090`) |
-| `JWT_SECRET` | *(empty)* | Optional HS256 secret enabling bearer JWT auth on `/api/v1/*` |
+| `JWT_SECRET` | *(empty)* | Optional HS256 secret (32+ bytes) enabling bearer JWT auth on `/api/v1/*` |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | *(empty)* | Require matching `iss` / `aud` claims when set |
+| `ALLOW_HEADER_IDENTITY` | `false` | Local demos only: honour `X-Tenant-ID` / `X-User-ID` on unauthenticated push and inbox calls |
+| `DATABASE_URL` | *(empty)* | Optional Postgres URL for durable push devices and inbox; startup pings it and fails if it can't be reached or used |
+| `PUSH_ENCRYPTION_KEY` | *(empty)* | Required with `DATABASE_URL`: 32+ byte key that encrypts stored push secrets |
+| `PUSH_AUTO_MIGRATE` | `false` | Apply the embedded push schema on startup |
+| `PUSH_ALLOW_MEMORY_FALLBACK` | `false` | Keep serving with in-memory push storage when `DATABASE_URL` is set but unusable (otherwise startup fails) |
 | `RATE_LIMIT_RPS` | `0` | Optional global token-bucket rate limit (`0` disables throttling) |
 | `CORS_ALLOWED_ORIGINS` | `*` | Comma-separated allowed CORS origins |
 | `HTTP_READ_TIMEOUT` / `HTTP_WRITE_TIMEOUT` / `HTTP_IDLE_TIMEOUT` / `SHUTDOWN_TIMEOUT` | `10s` / `15s` / `60s` / `10s` | HTTP server & graceful shutdown timeouts |

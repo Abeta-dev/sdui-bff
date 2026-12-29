@@ -14,6 +14,7 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/theming"
 	"github.com/abeta-dev/sdui-bff/internal/domain"
+	"github.com/abeta-dev/sdui-bff/internal/verticals/recordcap"
 )
 
 const (
@@ -201,7 +202,7 @@ func (m *Module) handleUndo() domain.ActionResult {
 	restoredID := m.swipedIDs[lastIdx]
 	m.swipedIDs = m.swipedIDs[:lastIdx]
 	delete(m.swipedSet, restoredID)
-	remaining := len(m.profiles) - len(m.swipedSet)
+	remaining := m.remainingLocked()
 	m.mu.Unlock()
 
 	toast := actions.NewShowToastAction("spark_undo_toast", actions.ShowToastPayload{
@@ -252,12 +253,14 @@ func (m *Module) handleProfileSwipe(profileID, direction string) (domain.ActionR
 		return domain.ActionResult{}, fmt.Errorf("%w: profile %q", domain.ErrNotFound, profileID)
 	}
 	if !m.swipedSet[profile.ID] {
+		// Dynamic spark_* profile IDs are unbounded, so keep only the most
+		// recent swipes and forget the dropped ones in swipedSet too.
 		m.swipedSet[profile.ID] = true
-		m.swipedIDs = append(m.swipedIDs, profile.ID)
+		m.swipedIDs = recordcap.AppendEvict(m.swipedIDs, profile.ID, func(old string) { delete(m.swipedSet, old) })
 	}
 
 	if direction == "nope" {
-		remaining := len(m.profiles) - len(m.swipedSet)
+		remaining := m.remainingLocked()
 		m.mu.Unlock()
 		toast := actions.NewShowToastAction("spark_nope_"+profile.ID, actions.ShowToastPayload{
 			Message:    "Passed",
@@ -283,7 +286,7 @@ func (m *Module) handleProfileSwipe(profileID, direction string) (domain.ActionR
 		matchID = m.upsertMatchLocked(profile, direction == "super_like")
 	}
 	matchCount := len(m.matches)
-	remaining := len(m.profiles) - len(m.swipedSet)
+	remaining := m.remainingLocked()
 	m.mu.Unlock()
 
 	if isMatch {
@@ -332,6 +335,19 @@ func (m *Module) handleProfileSwipe(profileID, direction string) (domain.ActionR
 	}, nil
 }
 
+// remainingLocked returns how many seeded profiles are still unswiped. It
+// counts profiles rather than subtracting len(swipedSet), because swipedSet
+// also holds dynamic spark_* IDs that aren't in profiles.
+func (m *Module) remainingLocked() int {
+	n := 0
+	for _, p := range m.profiles {
+		if !m.swipedSet[p.ID] {
+			n++
+		}
+	}
+	return n
+}
+
 func (m *Module) findProfileLocked(id string) (discoveryProfile, bool) {
 	for _, p := range m.profiles {
 		if p.ID == id {
@@ -352,7 +368,7 @@ func (m *Module) upsertMatchLocked(p discoveryProfile, superLiked bool) string {
 	}
 	m.matchSeq++
 	matchID := fmt.Sprintf("SPK-%04d", m.matchSeq)
-	m.matches = append(m.matches, domain.SparkMatch{
+	m.matches = recordcap.Append(m.matches, domain.SparkMatch{
 		MatchID:    matchID,
 		ProfileID:  p.ID,
 		Name:       p.Name,

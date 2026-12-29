@@ -555,9 +555,7 @@ func TestLayoutEngineIntegratedMode(t *testing.T) {
 }
 
 func TestOptionalAuthAndRateLimiting(t *testing.T) {
-	// Not parallel because ginmw.SetJWTSecret updates package-level auth secret.
 	secret := "test-sdui-bff-jwt-secret-32-bytes!"
-	t.Cleanup(func() { _ = ginmw.SetJWTSecret("") })
 
 	router, _ := newTestRouter("", secret, 1)
 
@@ -575,7 +573,7 @@ func TestOptionalAuthAndRateLimiting(t *testing.T) {
 
 	// Authenticated request with valid JWT succeeds on a non-throttled router
 	authRouter, _ := newTestRouter("", secret, 0)
-	token, err := ginmw.GenerateToken(&ginmw.Claims{UserID: uuid.New(), TenantID: uuid.New()}, 15)
+	token, err := ginmw.GenerateTokenWithSecret(&ginmw.Claims{UserID: uuid.New(), TenantID: uuid.New()}, 15, []byte(secret))
 	if err != nil {
 		t.Fatalf("GenerateToken: %v", err)
 	}

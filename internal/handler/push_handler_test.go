@@ -79,6 +79,8 @@ func TestPushLifecycleAndInboxEndpoints(t *testing.T) {
 		Push:            pushSvc,
 		NotificationHub: broadcaster.Hub(),
 		Logger:          slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		// These tests pick users with X-Tenant-ID / X-User-ID and no JWT.
+		AllowHeaderIdentity: true,
 	})
 
 	headers := map[string]string{
@@ -249,6 +251,8 @@ func TestNotificationSSEStreamAndLastEventIDReplay(t *testing.T) {
 		Push:            pushSvc,
 		NotificationHub: broadcaster.Hub(),
 		Logger:          slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		// These tests pick users with X-Tenant-ID / X-User-ID and no JWT.
+		AllowHeaderIdentity: true,
 	})
 	ts := httptest.NewServer(router)
 	t.Cleanup(func() {
@@ -344,14 +348,13 @@ func TestNotificationSSEStreamAndLastEventIDReplay(t *testing.T) {
 func TestPushIdentityBoundToJWTClaimsPreventingIDOR(t *testing.T) {
 	const secret = "push-jwt-idor-test-secret-32-bytes!"
 	router, _ := newTestRouter("", secret, 0)
-	t.Cleanup(func() { _ = ginmw.SetJWTSecret("") })
 
 	tenantUUID := uuid.New()
 	userUUID := uuid.New()
-	token, err := ginmw.GenerateToken(&ginmw.Claims{
+	token, err := ginmw.GenerateTokenWithSecret(&ginmw.Claims{
 		TenantID: tenantUUID,
 		UserID:   userUUID,
-	}, 15)
+	}, 15, []byte(secret))
 	if err != nil {
 		t.Fatalf("GenerateToken: %v", err)
 	}

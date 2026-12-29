@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -480,5 +481,23 @@ func checkStringMap(t *testing.T, raw any, path string) {
 		if _, isStr := v.(string); !isStr {
 			t.Errorf("KMP wire violation at %s.%s: expected string, got %T (%v)", path, k, v, v)
 		}
+	}
+}
+
+func TestPlaceExpressOrderRejectsOverflowingOrders(t *testing.T) {
+	t.Parallel()
+	mod := fresh.New()
+	for name, req := range map[string]domain.ExpressOrderRequest{
+		"price overflow":  {Items: map[string]int{"avocados": 27000000000000000}},
+		"item overflow":   {Items: map[string]int{"avocados": math.MaxInt/2 + 1, "berries": math.MaxInt/2 + 1}},
+		"negative total":  {TotalUSD: -100},
+		"non-finite cost": {TotalUSD: math.Inf(1)},
+	} {
+		if _, err := mod.PlaceExpressOrder(context.Background(), req); !errors.Is(err, domain.ErrInvalidInput) {
+			t.Errorf("%s: got %v, want ErrInvalidInput", name, err)
+		}
+	}
+	if got := mod.OrderCount(); got != 0 {
+		t.Fatalf("rejected orders were counted: OrderCount = %d", got)
 	}
 }
