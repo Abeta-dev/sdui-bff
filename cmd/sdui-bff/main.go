@@ -262,13 +262,14 @@ func initPushSubsystem(cfg appConfig, log *slog.Logger) (*usecase.PushService, *
 // server that is either open (issuer or audience set without a secret) or
 // rejects every authenticated request (a secret below the minimum length).
 func validateAuthConfig(cfg appConfig) error {
-	if cfg.JWTSecret == "" {
+	secret := strings.TrimSpace(cfg.JWTSecret)
+	if secret == "" {
 		if cfg.JWTIssuer != "" || cfg.JWTAudience != "" {
 			return errors.New("JWT_ISSUER or JWT_AUDIENCE is set but JWT_SECRET is empty, so auth would be off; set JWT_SECRET or unset both")
 		}
 		return nil
 	}
-	if len(cfg.JWTSecret) < ginmw.MinJWTSecretBytes {
+	if len(secret) < ginmw.MinJWTSecretBytes {
 		return fmt.Errorf("JWT_SECRET is shorter than %d bytes", ginmw.MinJWTSecretBytes)
 	}
 	return nil

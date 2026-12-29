@@ -299,6 +299,8 @@ func TestValidateAuthConfig(t *testing.T) {
 		{"issuer without secret", appConfig{JWTIssuer: "https://auth.abeta.dev"}, "JWT_SECRET is empty"},
 		{"audience without secret", appConfig{JWTAudience: "sdui-bff"}, "JWT_SECRET is empty"},
 		{"short secret", appConfig{JWTSecret: long[1:]}, "shorter than"},
+		{"whitespace-only secret with issuer", appConfig{JWTSecret: "   ", JWTIssuer: "https://auth.abeta.dev"}, "JWT_SECRET is empty"},
+		{"short secret padded with spaces", appConfig{JWTSecret: "  " + long[2:] + "  "}, "shorter than"},
 	} {
 		err := validateAuthConfig(tc.cfg)
 		switch {

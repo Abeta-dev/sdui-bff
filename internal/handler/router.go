@@ -278,7 +278,12 @@ func (h *bffHandler) getScreen(c *gin.Context) {
 // X-Tenant-ID header. A header can't override the claim, so an authenticated
 // caller can't read another tenant's CMS screens.
 func screenTenantID(c *gin.Context) string {
-	if claims := ginmw.GetClaims(c); claims != nil && claims.TenantID != uuid.Nil {
+	if claims := ginmw.GetClaims(c); claims != nil {
+		// Authenticated requests never read X-Tenant-ID: a token without a
+		// tenant_id claim gets "" and the composer applies the default tenant.
+		if claims.TenantID == uuid.Nil {
+			return ""
+		}
 		return claims.TenantID.String()
 	}
 	return strings.TrimSpace(c.GetHeader("X-Tenant-ID"))
@@ -522,11 +527,11 @@ func respondDomainError(c *gin.Context, err error) {
 // targetingHeaders are the request headers getScreen uses to pick a screen
 // variant. Listing them in Vary keeps a shared cache from serving one city's,
 // tenant's or platform's screen to another.
-const targetingHeaders = "X-City, X-Platform, X-User-Segment, X-Window-Class, X-Tenant-ID"
+var targetingHeaders = []string{"X-City", "X-Platform", "X-User-Segment", "X-Window-Class", "X-Tenant-ID"}
 
 // varyOnTargeting merges targetingHeaders into the Vary header set by the
 // compression middleware, so the response carries one deduplicated Vary line.
 func varyOnTargeting(c *gin.Context) {
-	httputil.MergeVaryHeaders(c.Writer.Header(), strings.Split(targetingHeaders, ",")...)
+	httputil.MergeVaryHeaders(c.Writer.Header(), targetingHeaders...)
 	c.Next()
 }

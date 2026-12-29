@@ -224,10 +224,11 @@ func TestGetScreenUsesClaimTenantOverHeader(t *testing.T) {
 	if got := composer.tenant(); got != tenantID.String() {
 		t.Fatalf("tenant = %q, want the claim tenant %q", got, tenantID)
 	}
-	// A token without a tenant claim leaves the header in charge.
+	// A token without a tenant claim never falls back to the header: the
+	// composer gets "" and applies the default tenant.
 	call(&ginmw.Claims{UserID: uuid.New()})
-	if got := composer.tenant(); got != "other-tenant" {
-		t.Fatalf("tenant = %q, want the header tenant when the token has none", got)
+	if got := composer.tenant(); got != "" {
+		t.Fatalf("tenant = %q, want \"\" (default tenant) when the token has no tenant_id", got)
 	}
 }
 

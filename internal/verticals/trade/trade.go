@@ -321,6 +321,7 @@ func (m *Module) renderSupplier(req domain.ScreenRequest) snippets.PageResponse 
 	supplier := m.findSupplierOrDefaultLocked(strings.TrimSpace(req.Extra["id"]))
 	recentRFQs := make([]domain.RFQRecord, len(m.rfqs))
 	copy(recentRFQs, m.rfqs)
+	rfqCount := m.rfqCount
 	m.mu.RUnlock()
 
 	backNav := actions.NewNavigateAction("trade_supplier_back", actions.NavigatePayload{Route: screenHome})
@@ -413,7 +414,7 @@ func (m *Module) renderSupplier(req domain.ScreenRequest) snippets.PageResponse 
 			"supplier_id":  supplier.ID,
 			"category":     supplier.Category,
 			"gst_verified": strconv.FormatBool(supplier.GSTVerified),
-			"rfq_count":    strconv.Itoa(len(recentRFQs)),
+			"rfq_count":    strconv.Itoa(rfqCount),
 		}).
 		Build()
 }

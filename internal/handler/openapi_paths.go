@@ -204,7 +204,7 @@ func openAPIDiscoveryPaths(apiSecurity []map[string][]string) map[string]any {
 					oaQueryParam("city", "Target city override"),
 					oaQueryParam("id", "Entity identifier for detail screens"),
 					oaQueryParam("cursor", "Pagination cursor"),
-					oaHeaderParam("X-Tenant-ID", "Layout Engine tenant override; ignored when the JWT carries a tenant_id claim"),
+					oaHeaderParam("X-Tenant-ID", "Layout Engine tenant override for unauthenticated requests; ignored whenever a JWT is presented (the tenant_id claim, else the default tenant, is used)"),
 					oaHeaderParam("X-Platform", "Client platform (android, ios, macos, jvm, web)"),
 					oaHeaderParam("X-City", "Client city header"),
 					oaHeaderParam("X-User-Segment", "User targeting segment"),
