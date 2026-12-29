@@ -33,7 +33,7 @@ verification_command: "./scripts/verify_all.sh"
 ## Ownership Scope
 - **Repository**: `github.com/abeta-dev/sdui-bff` (`Abeta-dev/sdui-bff`, Apache-2.0)
 - **Core Responsibilities**:
-  - Go `1.26.0` Clean Architecture Domain BFF (`v0.7.2`) powering all **7 stateful Super-App verticals** plus multi-platform Push Notifications & durable Notification Inbox/SSE:
+  - Go `1.26.0` Clean Architecture Domain BFF (`v0.8.0`) powering all **7 stateful Super-App verticals** plus multi-platform Push Notifications & durable Notification Inbox/SSE:
     1. **Abeta Fresh** (`abeta-fresh` — 8-Min Quick-Commerce Grocery with sticky search, hero `MediaPagerAtom`, & Express `molecules`)
     2. **Abeta Bites** (`abeta-bites` — Food Delivery & Dining)
     3. **Abeta Pulse** (`abeta-pulse` — Live Events, Movies & Experiences)
